@@ -22,6 +22,20 @@ import io.github.boulea7.lampletters.tokens.LampTokens
 import io.github.boulea7.lampletters.tokens.SeasonTheme
 
 /**
+ * Horizontal anchor of the lamp group as a fraction of the stage width.
+ *
+ * The right control rail is a fixed 308dp column pinned to the window edge
+ * (MainDeskScreen): at the 1040dp minimum width its left edge is at ~0.681w
+ * and at the 1120dp default at ~0.704w. The lamp's solid silhouette (base
+ * extends to anchor + 0.055w, shade to anchor + ~0.013w) must stay left of
+ * that rail at every supported size, so the anchor is 0.585w (base right edge
+ * ~0.640w). The soft light cone/reflection may still wash under the glass
+ * cards — glow over glass is the intended layered look; the bronze silhouette
+ * is no longer hidden behind the control/stats cards.
+ */
+private const val LAMP_ANCHOR_X_FRACTION = 0.585f
+
+/**
  * The lamp-lit desk stage for the main window, drawn entirely with Compose
  * [Canvas] + gradients (SPEC §4.2; no glTF/3D loading in v1):
  *  - warm plaster wall with a framed window whose sky/foliage follow the season;
@@ -201,7 +215,7 @@ private fun DrawScope.drawDesk(season: SeasonTheme, lampColor: Color, brightness
         )
     }
     // Warm lamp reflection pooling on the desktop (positioned under the lamp).
-    val lampX = size.width * 0.74f
+    val lampX = size.width * LAMP_ANCHOR_X_FRACTION
     val reflectionAlpha = (0.10f + 0.30f * brightness)
     drawOval(
         brush = Brush.radialGradient(
@@ -227,7 +241,7 @@ private fun DrawScope.drawLampAndLight(
     breath: Float,
 ) {
     val deskTop = size.height * 0.66f
-    val baseX = size.width * 0.74f
+    val baseX = size.width * LAMP_ANCHOR_X_FRACTION
     val baseY = deskTop + (size.height - deskTop) * 0.16f
 
     // ---- Light cone from the shade down onto the desk (behind the lamp) ----

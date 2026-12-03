@@ -8,12 +8,12 @@ PICO Spatial SDK 自带 `PicoIcons`（SDK 许可随依赖），未复制任何�
 
 | 用途 | 文件（仓库内） | 来源 | 许可 |
 | --- | --- | --- | --- |
-| 信纸正文衬线 | `app/src/main/assets/fonts/NotoSerifSC.ttf`（上游 `NotoSerifSC[wght].ttf`，可变字重） | Google Fonts 仓库 `ofl/notoserifsc`，经本机 CC0/OFL 素材库 `pico-asset-library/fonts-icons/fonts/noto-serif-sc/` 逐字节复制；SHA-256 `050080d9255a86808f2945bffac582b31ef32bc36411ce29563b4961670c66f9` | SIL OFL 1.1，许可全文见 `app/src/main/assets/fonts/NotoSerifSC-OFL.txt` |
-| UI 铬件无衬线 | `app/src/main/assets/fonts/NotoSansSC.ttf`（上游 `NotoSansSC[wght].ttf`，可变字重 100–900；仓库内原存于 `tools/fonts/NotoSansSC-VF.ttf`，供物料脚本使用） | Google Fonts 仓库 `ofl/notosanssc`，经 `vibelab-starter/tools/fonts/` 与素材库 `pico-asset-library/fonts-icons/fonts/noto-sans-sc/` 复制；SHA-256 `a3041811a78c361b1de50f953c805e0244951c21c5bd412f7232ef0d899af0da` | SIL OFL 1.1，许可全文见 `app/src/main/assets/fonts/NotoSansSC-OFL.txt` 与 `tools/fonts/NotoSansSC-OFL.txt` |
+| 信纸正文衬线（读者窗标题与正文、导出 PNG 排版） | `app/src/main/assets/fonts/NotoSerifSC.ttf`（上游 `NotoSerifSC[wght].ttf`，可变字重） | Google Fonts 仓库 `ofl/notoserifsc`，经本机 CC0/OFL 素材库 `pico-asset-library/fonts-icons/fonts/noto-serif-sc/` 逐字节复制；SHA-256 `050080d9255a86808f2945bffac582b31ef32bc36411ce29563b4961670c66f9` | SIL OFL 1.1，许可全文见 `app/src/main/assets/fonts/NotoSerifSC-OFL.txt` |
+| 商店物料图（图标/海报脚本渲染中文标题） | `tools/fonts/NotoSansSC-VF.ttf`（上游 `NotoSansSC[wght].ttf`，可变字重 100–900；与曾打包进 APK 的 `NotoSansSC.ttf` 逐字节相同，SHA-256 `a3041811a78c361b1de50f953c805e0244951c21c5bd412f7232ef0d899af0da`） | Google Fonts 仓库 `ofl/notosanssc`，经 `vibelab-starter/tools/fonts/` 与素材库 `pico-asset-library/fonts-icons/fonts/noto-sans-sc/` 复制 | SIL OFL 1.1，许可全文见 `tools/fonts/NotoSansSC-OFL.txt`。该字体**不打包进 APK**：应用 UI 铬件使用 PICO Spatial 主题默认无衬线字体，以控制 APK 体积并避免未使用资产 |
 
 OFL 要求：字体本身不得单独售卖；修改后的衍生字体不得继续使用保留字体名
 （Reserved Font Name：Noto / Source 相关名称）。本应用未修改字体字形，仅按
-文件名简化后原样打包，并随附许可文本。版权声明：Copyright 2014–2021 Adobe
+文件名简化后原样使用，并随附许可文本。版权声明：Copyright 2014–2021 Adobe
 (https://www.adobe.com/) 与 Google Inc.，with Reserved Font Name 'Source'。
 
 ## 2. 音频（CC0 1.0）
@@ -36,9 +36,19 @@ OFL 要求：字体本身不得单独售卖；修改后的衍生字体不得继�
 - 信封、封盖、台灯、灯臂、光晕、季节窗外光影、进度环等均为应用内 Compose
   `Canvas`/`ImageVector` 程序化绘制的原创矢量图形，未使用 emoji 充当图标，
   未复制 Lucide/Tabler/Phosphor/Material Symbols 图标集文件。
-- 启动器与 3D 图标沿用模板 `app/src/main/res/drawable/icon_3d_*.png` 与
-  `mipmap-xxxhdpi/ic_spatial_launcher.png`（参赛物料阶段将替换为「灯下回信」
-  品牌图，见 SPEC §12.5）。
+- 启动器与 PXRC-Package-R1001 三层 3D 图标（`app/src/main/res/mipmap-xxxhdpi/ic_spatial_launcher.png`、
+  `app/src/main/res/drawable/icon_3d_layer_{0,1,2}.png`、`icon_3d_sdf_{0,1,2}.png` 与
+  `values/drawables_3d.xml`）已替换为「灯下回信」品牌图：品牌源图
+  `store/source/icon-source-1024.png` 是本仓库 `tools/make_lamp_assets.py` 用 Pillow
+  程序化绘制的原创标志（青铜台灯照亮盖有陶土「灯」字火漆印的信封，配色取自
+  `tokens/LampTokens.kt`），再由模板管线 `tools/make_icon.py --accent '#C05F3C'`
+  生成三层图标、SDF 掩码、扁平启动器图标与 `store/icon-1024.jpg`，并通过 R1001
+   inscribed-circle alpha==255 校验。
+- 商店宽海报 `store/poster-2560x1440.jpg`、方海报 `store/square-poster-1024.jpg`
+  与详情图 `store/detail-1..3.jpg` 同样由 `tools/make_lamp_assets.py` 绘制
+  （使用 `tools/fonts/NotoSansSC-VF.ttf` 与 `app/src/main/assets/fonts/NotoSerifSC.ttf`
+  排版，均为 SIL OFL 1.1）；画面为与应用一致的原创程序化 UI 示意，非真机截图，
+  上架前建议用真机 2560×1440 截图替换详情图（见 `store/README.md`）。
 
 ## 4. 书信内容
 

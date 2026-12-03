@@ -9,7 +9,9 @@ import android.graphics.Typeface
 import android.text.Layout
 import android.text.StaticLayout
 import android.text.TextPaint
+import io.github.boulea7.lampletters.core.model.LocaleTag
 import io.github.boulea7.lampletters.core.model.Letter
+import io.github.boulea7.lampletters.core.rules.ExportRules
 import io.github.boulea7.lampletters.core.rules.LetterRules
 import io.github.boulea7.lampletters.core.time.LocalDates
 import io.github.boulea7.lampletters.ui.common.LampTypefaces
@@ -43,8 +45,14 @@ object LetterImageExporter {
     private val HAIRLINE = 0x245E5240
     private val CLAY = 0xFFC05F3C.toInt()
 
-    fun renderPng(context: Context, letter: Letter, exportedAtEpochMs: Long): ByteArray? {
+    fun renderPng(
+        context: Context,
+        letter: Letter,
+        exportedAtEpochMs: Long,
+        locale: LocaleTag = LocaleTag.ZH_CN,
+    ): ByteArray? {
         return try {
+            val labels = ExportRules.labelsFor(locale)
             val serif = LampTypefaces.serif(context) ?: Typeface.SERIF
             val contentWidth = WIDTH_PX - SIDE_PAD * 2
 
@@ -93,12 +101,12 @@ object LetterImageExporter {
 
             // Meta lines.
             val metaLines = buildList {
-                letter.author?.takeIf { it.isNotBlank() }?.let { add("作者：$it") }
-                letter.recipient?.takeIf { it.isNotBlank() }?.let { add("收件人：$it") }
+                letter.author?.takeIf { it.isNotBlank() }?.let { add(labels.author + labels.labelSeparator + it) }
+                letter.recipient?.takeIf { it.isNotBlank() }?.let { add(labels.recipient + labels.labelSeparator + it) }
                 val date = letter.source?.letterDate
                     ?: LocalDates.isoDate(letter.createdAtEpochMs, ZoneId.systemDefault())
-                add("时间：$date")
-                letter.source?.attributionLine?.takeIf { it.isNotBlank() }?.let { add("出处：$it") }
+                add(labels.date + labels.labelSeparator + date)
+                letter.source?.attributionLine?.takeIf { it.isNotBlank() }?.let { add(labels.source + labels.labelSeparator + it) }
             }
             val metaLayouts = metaLines.map { line ->
                 StaticLayout.Builder
@@ -125,7 +133,7 @@ object LetterImageExporter {
             cursorY += 24f
 
             // Footer.
-            val footerText = "灯下回信 · Letters Under the Lamp　导出时间：" +
+            val footerText = labels.footer + "　" + labels.exportedAt + labels.labelSeparator +
                 LocalDates.dateTimeMinute(exportedAtEpochMs, ZoneId.systemDefault())
             val footerLayout = StaticLayout.Builder
                 .obtain(footerText, 0, footerText.length, footerPaint, contentWidth)

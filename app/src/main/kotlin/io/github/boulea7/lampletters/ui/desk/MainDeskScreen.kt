@@ -3,6 +3,8 @@ package io.github.boulea7.lampletters.ui.desk
 import android.os.Bundle
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -20,7 +22,10 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -96,6 +101,20 @@ fun MainDeskScreen(controller: LampLettersController, rootModifier: Modifier = M
         LetterStatisticsCalculator.compute(controller.letters, controller.nowMs)
     }
 
+    // Busy guard for the main-window confirm dialogs (rapid double activation).
+    var confirmBusy by remember { mutableStateOf(false) }
+    LaunchedEffect(controller.confirmDialog) {
+        if (controller.confirmDialog != null) confirmBusy = false
+    }
+
+    /**
+     * Main-window modal layers (confirm dialog or first-launch onboarding)
+     * gate desk actions in code as well as via the consuming scrim, because
+     * the native Augment capsule is a spatial ornament outside the Compose
+     * scrim hierarchy.
+     */
+    fun mainModalOpen(): Boolean = controller.confirmDialog != null || controller.onboardingVisible
+
     // 30s desk tick: refreshes countdowns and runs the due watcher.
     LaunchedEffect(Unit) {
         while (true) {
@@ -109,6 +128,7 @@ fun MainDeskScreen(controller: LampLettersController, rootModifier: Modifier = M
     }
 
     fun openLetter(letter: Letter) {
+        if (mainModalOpen()) return
         when (val result = controller.openLetter(letter.id)) {
             is OpenLetterResult.Opened -> {
                 feedback.sealOpen()
@@ -127,6 +147,7 @@ fun MainDeskScreen(controller: LampLettersController, rootModifier: Modifier = M
     }
 
     fun openWritingDesk() {
+        if (mainModalOpen()) return
         feedback.select()
         runCatching {
             navigator.openWindowContainer(
@@ -158,7 +179,12 @@ fun MainDeskScreen(controller: LampLettersController, rootModifier: Modifier = M
                 .padding(LampTokens.WindowPadding),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            DeskHeader(copy = copy, season = season, locale = settings.locale)
+            DeskHeader(
+                copy = copy,
+                season = season,
+                locale = settings.locale,
+                reduceTransparency = settings.reduceTransparency,
+            )
 
             Row(
                 modifier = Modifier
@@ -188,7 +214,7 @@ fun MainDeskScreen(controller: LampLettersController, rootModifier: Modifier = M
                             )
                         }
                     } else if (presentations.isEmpty()) {
-                        EmptyDeskCard(copy = copy)
+                        EmptyDeskCard(copy = copy, opaque = settings.reduceTransparency)
                     } else {
                         LazyRow(
                             modifier = Modifier
@@ -205,6 +231,7 @@ fun MainDeskScreen(controller: LampLettersController, rootModifier: Modifier = M
                                     opaqueSurfaces = settings.reduceTransparency,
                                     onOpen = ::openLetter,
                                     onLockedDetails = { letter ->
+                                        if (mainModalOpen()) return@EnvelopeCard
                                         feedback.select()
                                         controller.openLockedInfo(letter.id)
                                     },
@@ -237,7 +264,11 @@ fun MainDeskScreen(controller: LampLettersController, rootModifier: Modifier = M
                     verticalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
                     LampControlCard(controller = controller, copy = copy)
-                    DeskStatsCard(stats = stats, copy = copy)
+                    DeskStatsCard(
+                        stats = stats,
+                        copy = copy,
+                        opaque = settings.reduceTransparency,
+                    )
                 }
             }
 
@@ -265,41 +296,71 @@ fun MainDeskScreen(controller: LampLettersController, rootModifier: Modifier = M
                 opaque = settings.reduceTransparency,
                 onWrite = ::openWritingDesk,
                 onSettings = {
-                    feedback.select()
-                    controller.openSettings()
+                    if (!mainModalOpen()) {
+                        feedback.select()
+                        controller.openSettings()
+                    }
                 },
                 onToggleLocale = {
-                    feedback.select()
-                    controller.toggleLocale()
+                    if (!mainModalOpen()) {
+                        feedback.select()
+                        controller.toggleLocale()
+                    }
                 },
                 onCycleSeason = {
-                    feedback.select()
-                    controller.cycleSeason()
+                    if (!mainModalOpen()) {
+                        feedback.select()
+                        controller.cycleSeason()
+                    }
                 },
                 onToggleAudio = {
-                    val next = !settings.audioEnabled
-                    controller.setAudioEnabled(next)
-                    if (next) feedback.select()
+                    if (!mainModalOpen()) {
+                        val next = !settings.audioEnabled
+                        controller.setAudioEnabled(next)
+                        if (next) feedback.select()
+                    }
                 },
             )
         }
 
         // 4. First-launch coach card.
         if (controller.onboardingVisible) {
-            OnboardingCard(copy = copy, onStart = {
-                feedback.select()
-                controller.completeOnboarding()
-            })
+            OnboardingCard(
+                copy = copy,
+                opaque = settings.reduceTransparency,
+                onStart = {
+                    feedback.select()
+                    controller.completeOnboarding()
+                },
+            )
         }
 
-        // 5. Load / corruption error banner.
-        controller.loadNotice?.let { notice ->
-            ErrorBanner(
-                message = notice,
-                copy = copy,
-                onDismiss = { controller.dismissLoadNotice() },
-                modifier = Modifier.align(Alignment.TopCenter).padding(top = 88.dp),
-            )
+        // 5. Load / corruption and persistence-write error banners.
+        if (controller.loadNotice != null || controller.storageError != null) {
+            Column(
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .padding(top = 88.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                controller.loadNotice?.let { notice ->
+                    ErrorBanner(
+                        message = notice,
+                        copy = copy,
+                        onDismiss = { controller.dismissLoadNotice() },
+                        opaque = settings.reduceTransparency,
+                    )
+                }
+                controller.storageError?.let { message ->
+                    ErrorBanner(
+                        message = message,
+                        copy = copy,
+                        onDismiss = { controller.dismissStorageError() },
+                        opaque = settings.reduceTransparency,
+                    )
+                }
+            }
         }
 
         // 6. Native Subwindows: settings (with About level) or locked-letter info.
@@ -342,7 +403,11 @@ fun MainDeskScreen(controller: LampLettersController, rootModifier: Modifier = M
                 confirmText = copy.actionDelete,
                 cancelText = copy.actionCancel,
                 destructive = true,
+                confirmEnabled = !confirmBusy,
+                opaque = settings.reduceTransparency,
                 onConfirm = {
+                    if (confirmBusy) return@LampConfirmDialog
+                    confirmBusy = true
                     feedback.destructive()
                     controller.clearAllUserData()
                     controller.dismissConfirm()
@@ -358,7 +423,11 @@ fun MainDeskScreen(controller: LampLettersController, rootModifier: Modifier = M
                     confirmText = copy.actionDelete,
                     cancelText = copy.actionCancel,
                     destructive = true,
+                    confirmEnabled = !confirmBusy,
+                    opaque = settings.reduceTransparency,
                     onConfirm = {
+                        if (confirmBusy) return@LampConfirmDialog
+                        confirmBusy = true
                         feedback.destructive()
                         controller.deleteUserLetter(dialog.letterId)
                         controller.dismissConfirm()
@@ -372,7 +441,11 @@ fun MainDeskScreen(controller: LampLettersController, rootModifier: Modifier = M
         }
 
         // 8. Cross-window / controller toasts.
-        LampToastHost(toast = controller.toast, bottomInset = 118.dp)
+        LampToastHost(
+            toast = controller.toast,
+            bottomInset = 118.dp,
+            opaque = settings.reduceTransparency,
+        )
     }
 }
 
@@ -381,6 +454,7 @@ private fun DeskHeader(
     copy: LampCopy,
     season: SeasonTheme,
     locale: io.github.boulea7.lampletters.core.model.LocaleTag,
+    reduceTransparency: Boolean,
 ) {
     Row(
         modifier = Modifier.fillMaxWidth(),
@@ -419,6 +493,7 @@ private fun DeskHeader(
             modifier = Modifier.lampGlassSurface(
                 shape = RoundedCornerShape(LampTokens.RadiusPill),
                 fill = LampTokens.GlassCard,
+                opaque = reduceTransparency,
             ).padding(horizontal = 18.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -522,6 +597,7 @@ private fun LampSliderRow(
 private fun DeskStatsCard(
     stats: io.github.boulea7.lampletters.core.stats.LetterStatistics,
     copy: LampCopy,
+    opaque: Boolean,
 ) {
     Row(
         modifier = Modifier
@@ -529,6 +605,7 @@ private fun DeskStatsCard(
             .lampGlassSurface(
                 shape = RoundedCornerShape(LampTokens.RadiusPanel),
                 fill = LampTokens.GlassCard,
+                opaque = opaque,
             )
             .padding(LampTokens.CardPadding),
         horizontalArrangement = Arrangement.SpaceBetween,
@@ -623,39 +700,54 @@ private fun DeskCapsule(
 }
 
 @Composable
-private fun OnboardingCard(copy: LampCopy, onStart: () -> Unit) {
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(Color(0x333A3226))
-            .padding(48.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        Column(
+private fun OnboardingCard(copy: LampCopy, opaque: Boolean, onStart: () -> Unit) {
+    val scrimInteraction = remember { MutableInteractionSource() }
+    Box(modifier = Modifier.fillMaxSize()) {
+        // Consume background input so the Augment capsule and desk controls
+        // behind the first-launch card cannot be activated before Begin.
+        Box(
             modifier = Modifier
-                .width(620.dp)
-                .lampGlassSurface(
-                    shape = RoundedCornerShape(LampTokens.RadiusWindow),
-                    fill = LampTokens.GlassWindowStrong,
-                    elevation = 16.dp,
-                )
-                .padding(LampTokens.WindowPadding),
-            verticalArrangement = Arrangement.spacedBy(LampTokens.GapMin),
+                .fillMaxSize()
+                .background(Color(0x333A3226))
+                .clickable(
+                    interactionSource = scrimInteraction,
+                    indication = null,
+                    onClick = { /* modal scrim: no dismiss on tap */ },
+                ),
+        )
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(48.dp),
+            contentAlignment = Alignment.Center,
         ) {
-            Text(
-                text = copy.onboardingTitle,
-                fontSize = LampTokens.DisplaySize,
-                fontWeight = LampTokens.StrongWeight,
-                color = LampTokens.Ink1,
-            )
-            OnboardingLine(copy.onboardingLine1)
-            OnboardingLine(copy.onboardingLine2)
-            OnboardingLine(copy.onboardingLine3)
-            LampPrimaryButton(
-                text = copy.onboardingStart,
-                onClick = onStart,
-                modifier = Modifier.fillMaxWidth(),
-            )
+            Column(
+                modifier = Modifier
+                    .width(620.dp)
+                    .lampGlassSurface(
+                        shape = RoundedCornerShape(LampTokens.RadiusWindow),
+                        fill = LampTokens.GlassWindowStrong,
+                        opaque = opaque,
+                        elevation = 16.dp,
+                    )
+                    .padding(LampTokens.WindowPadding),
+                verticalArrangement = Arrangement.spacedBy(LampTokens.GapMin),
+            ) {
+                Text(
+                    text = copy.onboardingTitle,
+                    fontSize = LampTokens.DisplaySize,
+                    fontWeight = LampTokens.StrongWeight,
+                    color = LampTokens.Ink1,
+                )
+                OnboardingLine(copy.onboardingLine1)
+                OnboardingLine(copy.onboardingLine2)
+                OnboardingLine(copy.onboardingLine3)
+                LampPrimaryButton(
+                    text = copy.onboardingStart,
+                    onClick = onStart,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
         }
     }
 }
@@ -671,7 +763,7 @@ private fun OnboardingLine(text: String) {
 }
 
 @Composable
-private fun EmptyDeskCard(copy: LampCopy) {
+private fun EmptyDeskCard(copy: LampCopy, opaque: Boolean) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -679,6 +771,7 @@ private fun EmptyDeskCard(copy: LampCopy) {
             .lampGlassSurface(
                 shape = RoundedCornerShape(LampTokens.RadiusPanel),
                 fill = LampTokens.GlassCard,
+                opaque = opaque,
             )
             .padding(LampTokens.WindowPadding),
         verticalArrangement = Arrangement.Center,
@@ -701,13 +794,20 @@ private fun EmptyDeskCard(copy: LampCopy) {
 }
 
 @Composable
-private fun ErrorBanner(message: String, copy: LampCopy, onDismiss: () -> Unit, modifier: Modifier = Modifier) {
+private fun ErrorBanner(
+    message: String,
+    copy: LampCopy,
+    onDismiss: () -> Unit,
+    modifier: Modifier = Modifier,
+    opaque: Boolean = false,
+) {
     Row(
         modifier = modifier
             .width(640.dp)
             .lampGlassSurface(
                 shape = RoundedCornerShape(LampTokens.RadiusPanel),
                 fill = LampTokens.GlassWindowStrong,
+                opaque = opaque,
                 elevation = 12.dp,
             )
             .padding(LampTokens.CardPadding),

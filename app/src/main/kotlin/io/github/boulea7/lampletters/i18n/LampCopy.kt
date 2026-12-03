@@ -44,6 +44,8 @@ data class LampCopy(
     val cardSealedBadge: String,
     val cardSeedTag: String,
     val cardUserTag: String,
+    /** Prefix for a card's recipient meta line, e.g. zh「致 Alice」/ en「To Alice」. */
+    val cardRecipientPrefix: String,
     val cardUnlockDate: (date: String) -> String,
     val cardOpenCd: (title: String) -> String,
     val cardLockedCd: (title: String) -> String,
@@ -63,6 +65,10 @@ data class LampCopy(
     val errorLoadBody: String,
     val errorDismiss: String,
     val dueToast: String,
+    /** Banner body when one of the local JSON documents could not be parsed. */
+    val corruptDataNotice: (fileNames: String) -> String,
+    /** Banner shown when a persisted write fails (disk full / IO error). */
+    val storageWriteFailed: String,
     val toastSavedOrdinary: String,
     val toastSealedFuture: (date: String) -> String,
     val toastExportTxtOk: String,
@@ -83,6 +89,11 @@ data class LampCopy(
     val readerFontPlusCd: String,
     val readerLineMinusCd: String,
     val readerLinePlusCd: String,
+    /** Visible labels for the line-spacing step buttons (the A−/A+ buttons stay neutral). */
+    val readerLineMinusLabel: String,
+    val readerLinePlusLabel: String,
+    /** Locale-correct label/value separator (full-width colon for zh, ASCII for en). */
+    val metaColon: String,
     val readerFontSize: (sp: Int) -> String,
     val readerLineSpacing: (value: String) -> String,
     val actionExportTxt: String,
@@ -96,6 +107,8 @@ data class LampCopy(
     val segmentFuture: String,
     val fieldTitle: String,
     val fieldTitlePlaceholder: String,
+    /** Title used when the user leaves the title blank (locale-aware core default). */
+    val defaultTitle: String,
     val fieldRecipient: String,
     val fieldRecipientPlaceholder: String,
     val fieldBody: String,
@@ -197,6 +210,7 @@ object LampStrings {
         cardSealedBadge = "封存中",
         cardSeedTag = "经典书信 · 公有领域",
         cardUserTag = "我的信件",
+        cardRecipientPrefix = "致",
         cardUnlockDate = { date -> "启封日 $date" },
         cardOpenCd = { title -> "启封信封《$title》" },
         cardLockedCd = { title -> "封存中的未来信《$title》，查看倒计时与详情" },
@@ -214,6 +228,10 @@ object LampStrings {
         errorLoadBody = "无法解析的文件已被隔离为 corrupt 备份，应用以空数据继续运行；内置书信不受影响。",
         errorDismiss = "知道了",
         dueToast = "你有一封未来的信到期了",
+        corruptDataNotice = { names ->
+            "检测到无法解析的本地数据文件（$names），已复制为 corrupt 备份并以安全空状态启动；内置书信不受影响。"
+        },
+        storageWriteFailed = "本地数据写入失败，最新更改可能未保存，请重试。",
         toastSavedOrdinary = "已存入信匣",
         toastSealedFuture = { date -> "已封存，将于 $date 启封" },
         toastExportTxtOk = "纯文本已导出",
@@ -233,6 +251,9 @@ object LampStrings {
         readerFontPlusCd = "增大信纸字号",
         readerLineMinusCd = "减小行距",
         readerLinePlusCd = "增大行距",
+        readerLineMinusLabel = "行距−",
+        readerLinePlusLabel = "行距+",
+        metaColon = "：",
         readerFontSize = { sp -> "字号 $sp" },
         readerLineSpacing = { value -> "行距 $value" },
         actionExportTxt = "导出文本",
@@ -245,6 +266,7 @@ object LampStrings {
         segmentFuture = "写给未来的自己",
         fieldTitle = "标题",
         fieldTitlePlaceholder = "可留空，默认「无题」",
+        defaultTitle = "无题",
         fieldRecipient = "收件人",
         fieldRecipientPlaceholder = "可留空",
         fieldBody = "正文",
@@ -303,7 +325,7 @@ object LampStrings {
         aboutVersion = { version -> "版本 $version" },
         aboutPrivacy = "数据仅保存在本机应用私有目录；无账号、无网络权限、无后台通知。导出 TXT/PNG 经系统文件选择器（SAF）由你选择位置，应用不申请存储权限。",
         aboutCreditsTitle = "素材与许可",
-        aboutCreditsBody = "信纸字体 Noto Serif SC 与界面字体 Noto Sans SC 均为 SIL OFL 1.1 许可；启封铃声取自 Freesound CC0 声音 418164（作者 johnnyguitar01，Gentle Chime Tree）。完整来源与许可见仓库 ASSET_CREDITS.md。",
+        aboutCreditsBody = "信纸正文使用 Noto Serif SC（SIL OFL 1.1）；界面铬件使用 PICO 系统无衬线字体，仓库 tools/fonts 内的 Noto Sans SC（SIL OFL 1.1）仅用于生成商店物料图。启封铃声取自 Freesound CC0 声音 418164（作者 johnnyguitar01，Gentle Chime Tree）。完整来源与许可见仓库 ASSET_CREDITS.md。",
         aboutSourcesTitle = "三封内置书信与公有领域依据",
         aboutBack = "返回设置",
     )
@@ -343,6 +365,7 @@ object LampStrings {
         cardSealedBadge = "Sealed",
         cardSeedTag = "Classic letter · public domain",
         cardUserTag = "My letter",
+        cardRecipientPrefix = "To",
         cardUnlockDate = { date -> "Unlocks $date" },
         cardOpenCd = { title -> "Open envelope \"$title\"" },
         cardLockedCd = { title -> "Sealed future letter \"$title\"; view countdown and details" },
@@ -360,6 +383,10 @@ object LampStrings {
         errorLoadBody = "An unreadable file was quarantined as a corrupt backup; the app continues with empty data. Bundled letters are unaffected.",
         errorDismiss = "Dismiss",
         dueToast = "A letter you wrote to the future is now due",
+        corruptDataNotice = { names ->
+            "Unreadable local data file(s) detected ($names); they were copied to corrupt backups and the app started with safe empty data. Bundled letters are unaffected."
+        },
+        storageWriteFailed = "Could not write local data; your latest changes may not be saved. Please try again.",
         toastSavedOrdinary = "Saved to the letter box",
         toastSealedFuture = { date -> "Sealed; it opens on $date" },
         toastExportTxtOk = "Text exported",
@@ -379,6 +406,9 @@ object LampStrings {
         readerFontPlusCd = "Increase reader font size",
         readerLineMinusCd = "Decrease line spacing",
         readerLinePlusCd = "Increase line spacing",
+        readerLineMinusLabel = "Leading −",
+        readerLinePlusLabel = "Leading +",
+        metaColon = ":",
         readerFontSize = { sp -> "Size $sp" },
         readerLineSpacing = { value -> "Leading $value" },
         actionExportTxt = "Export TXT",
@@ -391,6 +421,7 @@ object LampStrings {
         segmentFuture = "To my future self",
         fieldTitle = "Title",
         fieldTitlePlaceholder = "Optional; defaults to Untitled",
+        defaultTitle = "Untitled",
         fieldRecipient = "Recipient",
         fieldRecipientPlaceholder = "Optional",
         fieldBody = "Body",
@@ -449,7 +480,7 @@ object LampStrings {
         aboutVersion = { version -> "Version $version" },
         aboutPrivacy = "All data stays in the app-private storage on this device. There is no account, no network permission and no background notification. TXT/PNG export goes through the system Storage Access Framework so you choose the location; no storage permission is requested.",
         aboutCreditsTitle = "Assets & licenses",
-        aboutCreditsBody = "The serif reader font Noto Serif SC and the UI font Noto Sans SC are licensed under SIL OFL 1.1. The seal chime is Freesound CC0 sound 418164 by johnnyguitar01 (Gentle Chime Tree). See ASSET_CREDITS.md in the repository for full details.",
+        aboutCreditsBody = "The serif letter body uses Noto Serif SC (SIL OFL 1.1); UI chrome uses the PICO system sans-serif, while the Noto Sans SC copy under tools/fonts (SIL OFL 1.1) is used only by the store-material scripts. The seal chime is Freesound CC0 sound 418164 by johnnyguitar01 (Gentle Chime Tree). See ASSET_CREDITS.md in the repository for full details.",
         aboutSourcesTitle = "Three bundled letters and public-domain basis",
         aboutBack = "Back to settings",
     )

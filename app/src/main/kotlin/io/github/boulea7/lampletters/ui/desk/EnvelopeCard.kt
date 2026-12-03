@@ -84,6 +84,17 @@ fun EnvelopeCard(
     val hovered by interactionSource.collectIsHoveredAsState()
     var progress by remember { mutableFloatStateOf(0f) }
     var armed by remember { androidx.compose.runtime.mutableStateOf(true) }
+    // One-shot open guard: dwell completion and a near-simultaneous pinch /
+    // Open-button activation can both reach onOpen before the card recomposes
+    // to READ. The controller gate is idempotent for the lifecycle, but the
+    // double feedback/window side effects are prevented here per card.
+    var openFired by remember(letter.id) { androidx.compose.runtime.mutableStateOf(false) }
+
+    fun fireOpen() {
+        if (openFired) return
+        openFired = true
+        onOpen(letter)
+    }
 
     val scale by animateFloatAsState(
         targetValue = if (hovered && !reduceMotion) LampTokens.GazeScale else 1f,
@@ -111,7 +122,7 @@ fun EnvelopeCard(
                 armed = false
                 tracker.reset()
                 progress = 0f
-                onOpen(letter)
+                fireOpen()
             }
             delay(16L)
         }
@@ -122,7 +133,7 @@ fun EnvelopeCard(
             tracker.completeImmediately()
             tracker.reset()
             progress = 0f
-            onOpen(letter)
+            fireOpen()
         } else {
             onLockedDetails(letter)
         }
@@ -169,7 +180,7 @@ fun EnvelopeCard(
         )
 
         Text(
-            text = cardMeta(letter),
+            text = cardMeta(letter, copy),
             fontSize = LampTokens.MetaSize,
             fontWeight = LampTokens.BodyWeight,
             color = LampTokens.Ink3,
@@ -186,7 +197,7 @@ fun EnvelopeCard(
                     tracker.completeImmediately()
                     tracker.reset()
                     progress = 0f
-                    onOpen(letter)
+                    fireOpen()
                 },
                 modifier = Modifier.fillMaxWidth(),
                 iconContentDescription = copy.cardOpenCd(letter.title),
@@ -294,12 +305,13 @@ private fun CardStatusLine(presentation: CardPresentation, copy: LampCopy) {
     }
 }
 
-private fun cardMeta(letter: Letter): String {
+private fun cardMeta(letter: Letter, copy: LampCopy): String {
+    val prefix = copy.cardRecipientPrefix
     return when {
         letter.author != null && letter.recipient != null ->
-            "${letter.author} · 致 ${letter.recipient}"
+            "${letter.author} · $prefix ${letter.recipient}"
         letter.author != null -> letter.author
-        letter.recipient != null -> "致 ${letter.recipient}"
+        letter.recipient != null -> "$prefix ${letter.recipient}"
         else -> LocalDates.isoDate(letter.createdAtEpochMs, ZoneId.systemDefault())
     }
 }

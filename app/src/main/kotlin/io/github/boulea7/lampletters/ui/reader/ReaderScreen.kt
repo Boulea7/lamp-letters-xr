@@ -1,6 +1,7 @@
 package io.github.boulea7.lampletters.ui.reader
 
 import android.net.Uri
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
@@ -38,6 +39,7 @@ import com.pico.spatial.ui.design.icons.outlined.Book
 import com.pico.spatial.ui.design.icons.outlined.Download
 import com.pico.spatial.ui.platform.containers.LocalSpatialNavigator
 import io.github.boulea7.lampletters.core.model.Letter
+import io.github.boulea7.lampletters.core.model.LocaleTag
 import io.github.boulea7.lampletters.core.rules.ExportRules
 import io.github.boulea7.lampletters.core.rules.LetterRules
 import io.github.boulea7.lampletters.core.rules.ReadingTypography
@@ -48,6 +50,7 @@ import io.github.boulea7.lampletters.tokens.LampTokens
 import io.github.boulea7.lampletters.tokens.lampGlassSurface
 import io.github.boulea7.lampletters.ui.common.LampGlassButton
 import io.github.boulea7.lampletters.ui.common.LampLocalToast
+import io.github.boulea7.lampletters.ui.common.LampMetaLine
 import io.github.boulea7.lampletters.ui.common.LampPrimaryButton
 import io.github.boulea7.lampletters.ui.common.rememberLampSerifFamily
 import kotlinx.coroutines.Dispatchers
@@ -78,6 +81,13 @@ fun ReaderWindowScreen(bundleLetterId: String?, rootModifier: Modifier = Modifie
     val letter: Letter? = letterId?.let { controller.letterById(it) }
 
     var exportMessage by remember { mutableStateOf<String?>(null) }
+    // Increments per export result so repeating the same message restarts the timer.
+    var exportToken by remember { mutableStateOf(0L) }
+
+    fun reportExportResult(ok: Boolean, okMessage: String) {
+        exportMessage = if (ok) okMessage else copy.toastExportFailed
+        exportToken += 1L
+    }
 
     val txtLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("text/plain"),
@@ -89,7 +99,8 @@ fun ReaderWindowScreen(bundleLetterId: String?, rootModifier: Modifier = Modifie
                 controller = controller,
                 letter = letter,
                 uri = uri,
-                onResult = { ok -> exportMessage = if (ok) copy.toastExportTxtOk else copy.toastExportFailed },
+                locale = settings.locale,
+                onResult = { ok -> reportExportResult(ok, copy.toastExportTxtOk) },
             )
         }
     }
@@ -103,8 +114,17 @@ fun ReaderWindowScreen(bundleLetterId: String?, rootModifier: Modifier = Modifie
                 controller = controller,
                 letter = letter,
                 uri = uri,
-                onResult = { ok -> exportMessage = if (ok) copy.toastExportPngOk else copy.toastExportFailed },
+                locale = settings.locale,
+                onResult = { ok -> reportExportResult(ok, copy.toastExportPngOk) },
             )
+        }
+    }
+
+    // Controller B/Y / system Back closes the reader window (SPEC §5).
+    BackHandler {
+        feedback.close()
+        runCatching {
+            navigator.closeWindowContainer(LampLettersController.READER_WINDOW_ID, LampLettersController.READER_WINDOW_ID)
         }
     }
 
@@ -114,9 +134,13 @@ fun ReaderWindowScreen(bundleLetterId: String?, rootModifier: Modifier = Modifie
             .then(rootModifier),
     ) {
         if (letter == null) {
-            MissingLetter(copy = copy, onClose = {
-                runCatching { navigator.closeWindowContainer(LampLettersController.READER_WINDOW_ID, LampLettersController.READER_WINDOW_ID) }
-            })
+            MissingLetter(
+                copy = copy,
+                reduceTransparency = settings.reduceTransparency,
+                onClose = {
+                    runCatching { navigator.closeWindowContainer(LampLettersController.READER_WINDOW_ID, LampLettersController.READER_WINDOW_ID) }
+                },
+            )
         } else {
             ReaderContent(
                 letter = letter,
@@ -136,12 +160,16 @@ fun ReaderWindowScreen(bundleLetterId: String?, rootModifier: Modifier = Modifie
                 onExportTxt = {
                     feedback.select()
                     val now = System.currentTimeMillis()
-                    txtLauncher.launch(ExportRules.txtFileName(letter, now, ZoneId.systemDefault()))
+                    txtLauncher.launch(
+                        ExportRules.txtFileName(letter, now, ZoneId.systemDefault(), settings.locale),
+                    )
                 },
                 onExportPng = {
                     feedback.select()
                     val now = System.currentTimeMillis()
-                    pngLauncher.launch(ExportRules.pngFileName(letter, now, ZoneId.systemDefault()))
+                    pngLauncher.launch(
+                        ExportRules.pngFileName(letter, now, ZoneId.systemDefault(), settings.locale),
+                    )
                 },
                 onClose = {
                     feedback.close()
@@ -156,7 +184,11 @@ fun ReaderWindowScreen(bundleLetterId: String?, rootModifier: Modifier = Modifie
 
         LampLocalToast(
             message = exportMessage,
-            bottomInset = 28.dp,
+            token = exportToken,
+            // Clears both 60dp toolbar rows (bottom row at ~40-100dp, typography
+            // row at ~114-174dp from the window bottom); 28dp overlapped labels.
+            bottomInset = 184.dp,
+            opaque = settings.reduceTransparency,
             onDismiss = { exportMessage = null },
         )
     }
@@ -234,14 +266,14 @@ private fun ReaderContent(
         )
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             letter.author?.takeIf { it.isNotBlank() }?.let {
-                MetaLine(copy.readerAuthorLabel, it)
+                LampMetaLine(copy.readerAuthorLabel, it, copy.metaColon)
             }
             letter.recipient?.takeIf { it.isNotBlank() }?.let {
-                MetaLine(copy.readerRecipientLabel, it)
+                LampMetaLine(copy.readerRecipientLabel, it, copy.metaColon)
             }
             val date = letter.source?.letterDate
                 ?: LocalDatesIso(letter.createdAtEpochMs)
-            MetaLine(copy.readerDateLabel, date)
+            LampMetaLine(copy.readerDateLabel, date, copy.metaColon)
         }
 
         // Source / public-domain card (seed letters only).
@@ -285,10 +317,34 @@ private fun ReaderContent(
             horizontalArrangement = Arrangement.spacedBy(LampTokens.GapMin),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            LampGlassButton(text = "A−", onClick = { onFontStep(-1) }, modifier = Modifier.weight(1f), iconContentDescription = copy.readerFontMinusCd)
-            LampGlassButton(text = "A+", onClick = { onFontStep(1) }, modifier = Modifier.weight(1f), iconContentDescription = copy.readerFontPlusCd)
-            LampGlassButton(text = "行距−", onClick = { onLineStep(-1) }, modifier = Modifier.weight(1f), iconContentDescription = copy.readerLineMinusCd)
-            LampGlassButton(text = "行距+", onClick = { onLineStep(1) }, modifier = Modifier.weight(1f), iconContentDescription = copy.readerLinePlusCd)
+            LampGlassButton(
+                text = "A−",
+                onClick = { onFontStep(-1) },
+                modifier = Modifier.weight(1f),
+                enabled = fontSizeSp > ReadingTypography.MIN_FONT_SIZE_SP,
+                iconContentDescription = copy.readerFontMinusCd,
+            )
+            LampGlassButton(
+                text = "A+",
+                onClick = { onFontStep(1) },
+                modifier = Modifier.weight(1f),
+                enabled = fontSizeSp < ReadingTypography.MAX_FONT_SIZE_SP,
+                iconContentDescription = copy.readerFontPlusCd,
+            )
+            LampGlassButton(
+                text = copy.readerLineMinusLabel,
+                onClick = { onLineStep(-1) },
+                modifier = Modifier.weight(1f),
+                enabled = lineSpacing > ReadingTypography.MIN_LINE_SPACING,
+                iconContentDescription = copy.readerLineMinusCd,
+            )
+            LampGlassButton(
+                text = copy.readerLinePlusLabel,
+                onClick = { onLineStep(1) },
+                modifier = Modifier.weight(1f),
+                enabled = lineSpacing < ReadingTypography.MAX_LINE_SPACING,
+                iconContentDescription = copy.readerLinePlusCd,
+            )
         }
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -317,24 +373,6 @@ private fun ReaderContent(
                 iconContentDescription = copy.readerCloseCd,
             )
         }
-    }
-}
-
-@Composable
-private fun MetaLine(label: String, value: String) {
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(
-            text = "$label：",
-            fontSize = LampTokens.MetaSize,
-            fontWeight = LampTokens.StrongWeight,
-            color = LampTokens.Ink3,
-        )
-        Text(
-            text = value,
-            fontSize = LampTokens.MetaSize,
-            fontWeight = LampTokens.BodyWeight,
-            color = LampTokens.Ink2,
-        )
     }
 }
 
@@ -397,7 +435,7 @@ private fun SourceCard(
 }
 
 @Composable
-private fun MissingLetter(copy: LampCopy, onClose: () -> Unit) {
+private fun MissingLetter(copy: LampCopy, reduceTransparency: Boolean, onClose: () -> Unit) {
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -405,6 +443,7 @@ private fun MissingLetter(copy: LampCopy, onClose: () -> Unit) {
             .lampGlassSurface(
                 shape = RoundedCornerShape(LampTokens.RadiusWindow),
                 fill = LampTokens.GlassWindowStrong,
+                opaque = reduceTransparency,
             )
             .padding(LampTokens.WindowPadding),
         verticalArrangement = Arrangement.Center,
@@ -430,10 +469,11 @@ private fun exportText(
     controller: LampLettersController,
     letter: Letter,
     uri: Uri,
+    locale: LocaleTag,
     onResult: (Boolean) -> Unit,
 ) {
     val now = System.currentTimeMillis()
-    val payload = ExportRules.buildTxt(letter, now, ZoneId.systemDefault())
+    val payload = ExportRules.buildTxt(letter, now, ZoneId.systemDefault(), locale)
     scope.launch {
         val ok = withContext(Dispatchers.IO) {
             runCatching {
@@ -453,12 +493,13 @@ private fun exportPng(
     controller: LampLettersController,
     letter: Letter,
     uri: Uri,
+    locale: LocaleTag,
     onResult: (Boolean) -> Unit,
 ) {
     val now = System.currentTimeMillis()
     scope.launch {
         val bytes = withContext(Dispatchers.IO) {
-            LetterImageExporter.renderPng(context, letter, now)
+            LetterImageExporter.renderPng(context, letter, now, locale)
         }
         val ok = bytes != null && withContext(Dispatchers.IO) {
             runCatching {

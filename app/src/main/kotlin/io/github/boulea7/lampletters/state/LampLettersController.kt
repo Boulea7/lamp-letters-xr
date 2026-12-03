@@ -2,6 +2,7 @@ package io.github.boulea7.lampletters.state
 
 import android.app.Application
 import android.content.Context
+import android.util.Log
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
@@ -9,6 +10,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import io.github.boulea7.lampletters.core.model.AppSettings
 import io.github.boulea7.lampletters.core.model.Draft
+import io.github.boulea7.lampletters.core.model.DraftSegment
 import io.github.boulea7.lampletters.core.model.Letter
 import io.github.boulea7.lampletters.core.model.LetterKind
 import io.github.boulea7.lampletters.core.model.LocaleTag
@@ -16,6 +18,7 @@ import io.github.boulea7.lampletters.core.model.ReadingState
 import io.github.boulea7.lampletters.core.model.Season
 import io.github.boulea7.lampletters.core.rules.AppSettingsRules
 import io.github.boulea7.lampletters.core.rules.LetterIdFactory
+import io.github.boulea7.lampletters.core.rules.LetterIssue
 import io.github.boulea7.lampletters.core.rules.LetterRules
 import io.github.boulea7.lampletters.core.rules.ReadingTypography
 import io.github.boulea7.lampletters.core.state.CardPresentation
@@ -35,12 +38,14 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.time.LocalDate
 import java.time.ZoneId
+import java.util.concurrent.Executors
 
 /** Which in-main-window side panel is shown (native PICO [Subwindow]). */
 sealed interface SubwindowState {
@@ -120,8 +125,26 @@ class LampLettersController {
     var confirmDialog by mutableStateOf<ConfirmDialogState?>(null)
         private set
 
+    /**
+     * The WritingDesk window's local seal-confirmation is lifted to the
+     * controller so the Activity back route can dismiss it (the dialog is
+     * component state in the writing window otherwise). It is independent of
+     * the main-window [confirmDialog]: SPEC §5 keeps all three windows alive
+     * and interactive at once.
+     */
+    var writingSealConfirm by mutableStateOf(false)
+        private set
+
     var toast by mutableStateOf<LampToast?>(null)
         private set
+
+    /** Non-fatal persistence failure banner (write/rename/delete IO error). */
+    var storageError by mutableStateOf<String?>(null)
+        private set
+
+    fun dismissStorageError() {
+        storageError = null
+    }
 
     /** Letter currently shown in the reader window (set before opening it). */
     var readingLetterId by mutableStateOf<String?>(null)
@@ -143,9 +166,40 @@ class LampLettersController {
     private val dueNotifier = DueNotifier()
     private val idFactory = LetterIdFactory(SystemClock)
 
+    /**
+     * Single serial writer for every JSON document mutation. All save/delete
+     * tasks are queued on this one-thread dispatcher in call order, and
+     * [AtomicJsonFile] additionally uses unique temp names, so concurrent
+     * submissions can never truncate the same tmp file or let an old snapshot
+     * rename over a newer one.
+     */
+    private val persistDispatcher = Executors.newSingleThreadExecutor { runnable ->
+        Thread(runnable, "lamp-persist").apply { isDaemon = true }
+    }.asCoroutineDispatcher()
+
+    /** Backstop dedupe for repeated confirm activations (UI has its own flag). */
+    private val commitGuard = SubmissionGuard()
+
     private var draftSaveJob: Job? = null
     private var readingSaveJob: Job? = null
     private var toastSeq = 0L
+
+    /**
+     * Runs a file mutation on the serial write queue. Failures are logged and
+     * surfaced via [storageError] instead of being silently swallowed.
+     */
+    private fun queuePersist(label: String, block: () -> Unit) {
+        scope.launch(persistDispatcher) {
+            try {
+                block()
+            } catch (t: Throwable) {
+                Log.e(TAG, "persistence task '$label' failed", t)
+                withContext(Dispatchers.Main) {
+                    storageError = copy.storageWriteFailed
+                }
+            }
+        }
+    }
 
     /** Called from [io.github.boulea7.lampletters.platform.SpatialApplication.onCreate]
      *  before `launch(::mainApp)`. Settings restore synchronously so the first
@@ -168,9 +222,11 @@ class LampLettersController {
 
     private suspend fun loadInitialData(app: Context) {
         val fileStore = store ?: return
-        val userLoad = withContext(Dispatchers.IO) { fileStore.loadUserLetters() }
-        val draftLoad = withContext(Dispatchers.IO) { fileStore.loadDraft() }
-        val readingLoad = withContext(Dispatchers.IO) { fileStore.loadReadingStates() }
+        // Route the document loads (including corruption-recovery rewrites)
+        // through the same serial writer queue as later mutations.
+        val userLoad = withContext(persistDispatcher) { fileStore.loadUserLetters() }
+        val draftLoad = withContext(persistDispatcher) { fileStore.loadDraft() }
+        val readingLoad = withContext(persistDispatcher) { fileStore.loadReadingStates() }
         val seeds = withContext(Dispatchers.IO) { SeedLetters.load(app.assets) }
 
         val states = readingLoad.states
@@ -194,8 +250,8 @@ class LampLettersController {
             draft = draftLoad.draft ?: Draft()
             ready = true
             if (notices.isNotEmpty()) {
-                val names = notices.joinToString("、") { it.file.name }
-                loadNotice = "检测到无法解析的本地数据文件（$names），已复制为 corrupt 备份并以安全空状态启动；内置书信不受影响。"
+                val names = notices.joinToString(", ") { it.file.name }
+                loadNotice = copy.corruptDataNotice(names)
             }
             // Immediate due check on cold start (SPEC 6.6).
             tick()
@@ -310,13 +366,20 @@ class LampLettersController {
 
     /**
      * Android 13+ back routing for the LaunchActivity OnBackInvokedCallback
-     * (SPEC §5 / §9): modal confirm first, then the About page inside settings,
-     * then any Subwindow, then the first-launch onboarding card. Returns false
-     * at the root so the activity finishes.
+     * (SPEC §5 / §9): main-window modal confirm first, then the WritingDesk
+     * seal confirmation (lifted controller state), then the About page inside
+     * settings, then any Subwindow, then the first-launch onboarding card.
+     * Returns false at the root so the activity finishes. The reader/writing
+     * windows also install their own Compose BackHandler that closes the
+     * focused secondary container before this root route runs.
      */
     fun handleBackNavigation(): Boolean {
         if (confirmDialog != null) {
             confirmDialog = null
+            return true
+        }
+        if (writingSealConfirm) {
+            writingSealConfirm = false
             return true
         }
         if (settingsAboutOpen) {
@@ -332,6 +395,63 @@ class LampLettersController {
             return true
         }
         return false
+    }
+
+    // ---- Writing seal confirmation (WritingDesk window) ------------------
+
+    fun requestWritingSealConfirm() {
+        writingSealConfirm = true
+    }
+
+    fun dismissWritingSealConfirm() {
+        writingSealConfirm = false
+    }
+
+    /**
+     * Validates the captured writing-desk snapshot and commits exactly one
+     * future letter. Re-validation here is the crash guard for the cross-window
+     * clear-all sequence (the shared draft can be reset while the dialog is
+     * mounted): an invalid snapshot closes the dialog and shows the localized
+     * reason instead of letting [LetterRules.createFutureLetter]'s require
+     * throw. The [SubmissionGuard] rejects duplicate activations.
+     *
+     * @return true when a letter was committed (or a duplicate burst was
+     *  swallowed after the first commit); false when validation failed.
+     */
+    fun confirmWritingSeal(
+        title: String,
+        recipient: String,
+        body: String,
+        unlockDate: LocalDate,
+    ): Boolean {
+        val validation = LetterRules.validateDraft(
+            DraftSegment.FUTURE,
+            body,
+            unlockDate,
+            LocalDate.now(zone),
+        )
+        if (!validation.isValid) {
+            writingSealConfirm = false
+            showToast(
+                if (validation.issues.any { it is LetterIssue.BlankBody }) {
+                    copy.bodyRequired
+                } else {
+                    copy.dateInvalid
+                },
+            )
+            return false
+        }
+        val dateKey = LocalDates.isoDate(LocalDates.epochMillis(unlockDate, zone), zone)
+        val key = "future|${title.trim()}|${recipient.trim()}|${body.trim()}|$dateKey"
+        if (!commitGuard.tryAcquire(key, System.currentTimeMillis())) {
+            // Duplicate activation of the same confirm; the first one already
+            // committed and closed the dialog.
+            writingSealConfirm = false
+            return true
+        }
+        sealFutureLetter(title, recipient, body, unlockDate)
+        writingSealConfirm = false
+        return true
     }
 
     // ---- Letters / reading -------------------------------------------------
@@ -382,7 +502,10 @@ class LampLettersController {
         readingSaveJob = scope.launch {
             delay(READING_SAVE_DEBOUNCE_MS)
             val snapshot = readingStates
-            withContext(Dispatchers.IO) { runCatching { store?.saveReadingStates(snapshot) } }
+            withContext(persistDispatcher) {
+                runCatching { store?.saveReadingStates(snapshot) }
+                    .onFailure { Log.e(TAG, "saveReadingStates failed", it) }
+            }
         }
     }
 
@@ -404,30 +527,44 @@ class LampLettersController {
         draftSaveJob = scope.launch {
             delay(DRAFT_SAVE_DEBOUNCE_MS)
             val snapshot = draft
-            withContext(Dispatchers.IO) { runCatching { store?.saveDraft(snapshot) } }
+            withContext(persistDispatcher) {
+                runCatching { store?.saveDraft(snapshot) }
+                    .onFailure { Log.e(TAG, "saveDraft failed", it) }
+            }
         }
     }
 
     fun clearDraft() {
         draft = Draft()
         draftSaveJob?.cancel()
-        scope.launch(Dispatchers.IO) { runCatching { store?.clearDraft() } }
+        queuePersist("clear-draft") { store?.clearDraft() }
     }
 
     // ---- Writing submissions ---------------------------------------------
 
     fun validateWriting(
-        segment: io.github.boulea7.lampletters.core.model.DraftSegment,
+        segment: DraftSegment,
         body: String,
         unlockDate: LocalDate?,
     ) = LetterRules.validateDraft(segment, body, unlockDate, LocalDate.now(zone))
 
-    /** Persists an ordinary letter from the writing desk and clears the draft. */
-    fun saveOrdinaryLetter(title: String, recipient: String, body: String): Letter {
+    /**
+     * Persists an ordinary letter from the writing desk and clears the draft.
+     * A [SubmissionGuard] rejects a repeated activation with identical content
+     * inside the burst window, so double pinch/key events never create two
+     * letters.
+     */
+    fun saveOrdinaryLetter(title: String, recipient: String, body: String): Letter? {
         val now = System.currentTimeMillis()
+        val effectiveTitle = title.trim().ifEmpty { copy.defaultTitle }
+        val key = "ordinary|${effectiveTitle}|${recipient.trim()}|${body.trim()}"
+        if (!commitGuard.tryAcquire(key, now)) {
+            Log.w(TAG, "duplicate ordinary-letter submission suppressed")
+            return letters.filter { it.kind != LetterKind.SEED_CLASSIC }.lastOrNull()
+        }
         val letter = LetterRules.createOrdinaryLetter(
             id = idFactory.nextId(),
-            rawTitle = title,
+            rawTitle = effectiveTitle,
             rawRecipient = recipient,
             rawBody = body,
             nowEpochMs = now,
@@ -443,10 +580,11 @@ class LampLettersController {
     /** Persists a sealed future letter with the unlock instant at local midnight. */
     fun sealFutureLetter(title: String, recipient: String, body: String, unlockDate: LocalDate): Letter {
         val now = System.currentTimeMillis()
+        val effectiveTitle = title.trim().ifEmpty { copy.defaultTitle }
         val unlockAt = LocalDates.epochMillis(unlockDate, zone)
         val letter = LetterRules.createFutureLetter(
             id = idFactory.nextId(),
-            rawTitle = title,
+            rawTitle = effectiveTitle,
             rawRecipient = recipient,
             rawBody = body,
             unlockAtEpochMs = unlockAt,
@@ -466,20 +604,27 @@ class LampLettersController {
         letters = letters.filterNot { it.id == letterId }
         readingStates = readingStates - letterId
         persistUserLetters()
-        scope.launch(Dispatchers.IO) { runCatching { store?.saveReadingStates(readingStates) } }
+        queuePersist("save-reading-states") { store?.saveReadingStates(readingStates) }
         showToast(copy.toastDeleted)
     }
 
-    /** Clear-all flow: removes every user document; seed classics are assets and
-     *  remain. In-memory seed read stamps are reset too. */
+    /**
+     * Clear-all flow: removes every user document; seed classics are assets and
+     * remain. In-memory seed read stamps are reset too. The writing desk's
+     * seal confirmation is dismissed as well so a dialog mounted across the
+     * shared-state window sequence cannot commit against the reset draft.
+     * File deletion is queued after any already-enqueued snapshot writes.
+     */
     fun clearAllUserData() {
-        scope.launch(Dispatchers.IO) { runCatching { store?.clearUserData() } }
+        draftSaveJob?.cancel()
+        readingSaveJob?.cancel()
+        writingSealConfirm = false
+        queuePersist("clear-user-data") { store?.clearUserData() }
         letters = letters
             .filter { it.kind == LetterKind.SEED_CLASSIC }
             .map { it.copy(openedAtEpochMs = null, exportedAtEpochMs = null) }
         readingStates = emptyMap()
         draft = Draft()
-        draftSaveJob?.cancel()
         showToast(copy.toastCleared)
     }
 
@@ -492,10 +637,14 @@ class LampLettersController {
 
     private fun persistUserLetters() {
         val users = letters.filter { it.kind != LetterKind.SEED_CLASSIC }
-        scope.launch(Dispatchers.IO) { runCatching { store?.saveUserLetters(users) } }
+        // Snapshot is captured on the main thread before queueing; the serial
+        // dispatcher preserves call order so a later delete/clear cannot be
+        // overtaken by an older snapshot rename.
+        queuePersist("save-user-letters") { store?.saveUserLetters(users) }
     }
 
     companion object {
+        private const val TAG = "LampLetters"
         const val DATA_DIR = "lampletters"
         const val APP_VERSION = "0.1.0"
 

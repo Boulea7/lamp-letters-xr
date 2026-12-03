@@ -39,6 +39,7 @@ import io.github.boulea7.lampletters.tokens.LampTokens
 import io.github.boulea7.lampletters.tokens.lampGlassSurface
 import io.github.boulea7.lampletters.tokens.lampHitTarget
 import io.github.boulea7.lampletters.ui.common.LampGlassButton
+import io.github.boulea7.lampletters.ui.common.LampMetaLine
 import io.github.boulea7.lampletters.ui.common.LampPrimaryButton
 import java.time.ZoneId
 import java.util.Locale
@@ -399,7 +400,10 @@ private fun AboutContent(
         fontWeight = LampTokens.StrongWeight,
         color = LampTokens.Ink3,
     )
-    AboutCard(copy.aboutPrivacy)
+    AboutCard(
+        body = copy.aboutPrivacy,
+        opaque = controller.settings.reduceTransparency,
+    )
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -466,14 +470,14 @@ private fun AboutContent(
 }
 
 @Composable
-private fun AboutCard(body: String) {
+private fun AboutCard(body: String, opaque: Boolean) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .lampGlassSurface(
                 shape = RoundedCornerShape(LampTokens.RadiusPanel),
                 fill = LampTokens.GlassCard,
-                opaque = false,
+                opaque = opaque,
             )
             .padding(LampTokens.CardPadding),
         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -542,13 +546,13 @@ fun LockedLetterPanel(
                 fontWeight = LampTokens.StrongWeight,
                 color = LampTokens.AccentPressed,
             )
-            Text(
-                text = copy.lockedDateLabel + "：" + letter.unlockAtEpochMs?.let {
-                    LocalDates.isoDate(it, ZoneId.systemDefault())
-                }.orEmpty(),
-                fontSize = LampTokens.BodySize,
-                fontWeight = LampTokens.BodyWeight,
-                color = LampTokens.Ink2,
+            val unlockDateText = letter.unlockAtEpochMs?.let {
+                LocalDates.isoDate(it, ZoneId.systemDefault())
+            }.orEmpty()
+            LampMetaLine(
+                label = copy.lockedDateLabel,
+                value = unlockDateText,
+                separator = copy.metaColon,
             )
             Text(
                 text = copy.lockedHint,

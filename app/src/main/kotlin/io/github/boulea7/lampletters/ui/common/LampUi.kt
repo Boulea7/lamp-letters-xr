@@ -6,6 +6,8 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -42,25 +44,18 @@ import io.github.boulea7.lampletters.tokens.lampGlassSurface
 import io.github.boulea7.lampletters.tokens.lampHitTarget
 import kotlinx.coroutines.delay
 
-/** Bundled OFL font asset paths (see ASSET_CREDITS.md). */
+/** Bundled OFL font asset path (see ASSET_CREDITS.md). */
 object LampFontPaths {
     const val SERIF = "fonts/NotoSerifSC.ttf"
-    const val SANS = "fonts/NotoSansSC.ttf"
 }
 
-/** Cached Android [Typeface]s for the Canvas PNG exporter. */
+/** Cached Android [Typeface] for the Canvas PNG exporter. */
 object LampTypefaces {
     @Volatile private var serif: Typeface? = null
-    @Volatile private var sans: Typeface? = null
 
     fun serif(context: android.content.Context): Typeface? = synchronized(this) {
         serif ?: runCatching { Typeface.createFromAsset(context.applicationContext.assets, LampFontPaths.SERIF) }
             .getOrNull()?.also { serif = it }
-    }
-
-    fun sans(context: android.content.Context): Typeface? = synchronized(this) {
-        sans ?: runCatching { Typeface.createFromAsset(context.applicationContext.assets, LampFontPaths.SANS) }
-            .getOrNull()?.also { sans = it }
     }
 }
 
@@ -75,13 +70,34 @@ fun rememberLampSerifFamily(): FontFamily {
     }
 }
 
-/** Noto Sans SC for UI chrome. */
+/**
+ * Locale-correct label/value metadata line used by the reader header and the
+ * locked-letter panel. [separator] is the localized colon (`：` for zh, `:` for
+ * en); the 8dp spacing after the label keeps the ASCII colon airy.
+ */
 @Composable
-fun rememberLampSansFamily(): FontFamily {
-    val context = LocalContext.current
-    return remember {
-        runCatching { FontFamily(Typeface.createFromAsset(context.assets, LampFontPaths.SANS)) }
-            .getOrElse { FontFamily.SansSerif }
+fun LampMetaLine(
+    label: String,
+    value: String,
+    separator: String,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        modifier = modifier,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text(
+            text = label + separator,
+            fontSize = LampTokens.MetaSize,
+            fontWeight = LampTokens.StrongWeight,
+            color = LampTokens.Ink3,
+        )
+        Text(
+            text = value,
+            fontSize = LampTokens.MetaSize,
+            fontWeight = LampTokens.BodyWeight,
+            color = LampTokens.Ink2,
+        )
     }
 }
 
@@ -224,6 +240,12 @@ fun LampSectionLabel(text: String, modifier: Modifier = Modifier) {
  * dialog (not the SDK AlertDialog) so its layout is fully controlled and it
  * works identically in all three containers; it always offers Cancel plus an
  * explicit confirm, and the controller back handler dismisses it.
+ *
+ * The full-screen scrim is itself a clickable/pointer-consuming layer: gaze or
+ * pinch on the dimmed background never reaches the controls behind the modal,
+ * and tapping the scrim dismisses the dialog. [confirmEnabled] lets callers
+ * block the confirm button while a submission is in flight; [opaque] follows
+ * the global reduce-transparency setting.
  */
 @Composable
 fun LampConfirmDialog(
@@ -234,48 +256,72 @@ fun LampConfirmDialog(
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
     destructive: Boolean = false,
+    confirmEnabled: Boolean = true,
+    opaque: Boolean = false,
 ) {
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(Color(0x423A3226))
-            .padding(32.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        Column(
+    val scrimInteraction = remember { MutableInteractionSource() }
+    Box(modifier = Modifier.fillMaxSize()) {
+        // Consumes all background pointer input so the modal is truly modal.
+        Box(
             modifier = Modifier
-                .widthIn(max = 560.dp)
-                .lampGlassSurface(
-                    shape = RoundedCornerShape(LampTokens.RadiusWindow),
-                    fill = LampTokens.GlassWindowStrong,
-                    opaque = false,
-                    elevation = 16.dp,
-                )
-                .padding(LampTokens.WindowPadding),
-            verticalArrangement = Arrangement.spacedBy(LampTokens.GapMin),
+                .fillMaxSize()
+                .background(Color(0x423A3226))
+                .clickable(
+                    interactionSource = scrimInteraction,
+                    indication = null,
+                    onClick = onDismiss,
+                ),
+        )
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(32.dp),
+            contentAlignment = Alignment.Center,
         ) {
-            Text(
-                text = title,
-                fontSize = LampTokens.TitleSize,
-                fontWeight = LampTokens.StrongWeight,
-                color = LampTokens.Ink1,
-            )
-            Text(
-                text = body,
-                fontSize = LampTokens.BodySize,
-                fontWeight = LampTokens.BodyWeight,
-                color = LampTokens.Ink2,
-            )
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(LampTokens.GapMin, Alignment.End),
-                verticalAlignment = Alignment.CenterVertically,
+            Column(
+                modifier = Modifier
+                    .widthIn(max = 560.dp)
+                    .lampGlassSurface(
+                        shape = RoundedCornerShape(LampTokens.RadiusWindow),
+                        fill = LampTokens.GlassWindowStrong,
+                        opaque = opaque,
+                        elevation = 16.dp,
+                    )
+                    .padding(LampTokens.WindowPadding),
+                verticalArrangement = Arrangement.spacedBy(LampTokens.GapMin),
             ) {
-                LampGlassButton(text = cancelText, onClick = onDismiss)
-                if (destructive) {
-                    LampGlassButton(text = confirmText, onClick = onConfirm, danger = true)
-                } else {
-                    LampPrimaryButton(text = confirmText, onClick = onConfirm)
+                Text(
+                    text = title,
+                    fontSize = LampTokens.TitleSize,
+                    fontWeight = LampTokens.StrongWeight,
+                    color = LampTokens.Ink1,
+                )
+                Text(
+                    text = body,
+                    fontSize = LampTokens.BodySize,
+                    fontWeight = LampTokens.BodyWeight,
+                    color = LampTokens.Ink2,
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(LampTokens.GapMin, Alignment.End),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    LampGlassButton(text = cancelText, onClick = onDismiss)
+                    if (destructive) {
+                        LampGlassButton(
+                            text = confirmText,
+                            onClick = onConfirm,
+                            danger = true,
+                            enabled = confirmEnabled,
+                        )
+                    } else {
+                        LampPrimaryButton(
+                            text = confirmText,
+                            onClick = onConfirm,
+                            enabled = confirmEnabled,
+                        )
+                    }
                 }
             }
         }
@@ -291,6 +337,7 @@ fun LampToastHost(
     toast: LampToast?,
     modifier: Modifier = Modifier,
     bottomInset: Dp = 120.dp,
+    opaque: Boolean = false,
     onConsumed: () -> Unit = {},
 ) {
     var visible by remember { mutableStateOf<LampToast?>(null) }
@@ -319,6 +366,7 @@ fun LampToastHost(
                     .lampGlassSurface(
                         shape = RoundedCornerShape(LampTokens.RadiusPill),
                         fill = LampTokens.GlassChromeStrong,
+                        opaque = opaque,
                         elevation = 10.dp,
                     )
                     .padding(horizontal = 24.dp, vertical = 14.dp),
@@ -336,15 +384,23 @@ fun LampToastHost(
     }
 }
 
-/** Local one-shot toast for a single window (reader export results). */
+/**
+ * Local one-shot toast for a single window (reader export results).
+ *
+ * [token] is an incrementing sequence so repeating the same [message] (e.g. two
+ * successful exports of the same kind within the dismiss window) restarts the
+ * auto-hide timer instead of leaving the old timer running.
+ */
 @Composable
 fun LampLocalToast(
     message: String?,
     modifier: Modifier = Modifier,
     bottomInset: Dp = 32.dp,
+    token: Long = 0L,
+    opaque: Boolean = false,
     onDismiss: () -> Unit,
 ) {
-    LaunchedEffect(message) {
+    LaunchedEffect(message, token) {
         if (message != null) {
             delay(AUTO_DISMISS_MS)
             onDismiss()
@@ -363,6 +419,7 @@ fun LampLocalToast(
                 .lampGlassSurface(
                     shape = RoundedCornerShape(LampTokens.RadiusPill),
                     fill = LampTokens.GlassChromeStrong,
+                    opaque = opaque,
                     elevation = 10.dp,
                 )
                 .padding(horizontal = 24.dp, vertical = 14.dp),

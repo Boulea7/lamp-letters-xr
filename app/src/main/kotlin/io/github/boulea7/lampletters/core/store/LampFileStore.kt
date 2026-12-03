@@ -11,24 +11,41 @@ import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 
 /**
- * Writes a JSON document atomically: content goes to `<name>.tmp` in the same
- * directory and is then renamed over the target, so a crash mid-write never
- * leaves a half-written main document (SPEC 7.2). The old file stays intact if
- * the rename fails.
+ * Writes a JSON document atomically: content goes to a **unique** temporary
+ * file in the same directory (never the fixed `<name>.tmp`, which concurrent
+ * writers would truncate/rename over each other) and is then renamed over the
+ * target, so a crash mid-write never leaves a half-written main document
+ * (SPEC 7.2). The temp file is removed if writing or the rename fails.
  */
 class AtomicJsonFile(private val target: File) {
     fun write(text: String) {
         target.parentFile?.mkdirs()
-        val tmp = File(target.parentFile, target.name + ".tmp")
-        tmp.writeText(text, Charsets.UTF_8)
-        if (!tmp.renameTo(target)) {
-            // renameTo can return false on some platforms; fall back to NIO replace.
-            Files.move(
-                tmp.toPath(),
-                target.toPath(),
-                StandardCopyOption.REPLACE_EXISTING,
-                StandardCopyOption.ATOMIC_MOVE,
-            )
+        val tmp = Files.createTempFile(
+            target.parentFile.toPath(),
+            target.name + ".",
+            ".tmp",
+        ).toFile()
+        try {
+            tmp.writeText(text, Charsets.UTF_8)
+            try {
+                Files.move(
+                    tmp.toPath(),
+                    target.toPath(),
+                    StandardCopyOption.REPLACE_EXISTING,
+                    StandardCopyOption.ATOMIC_MOVE,
+                )
+            } catch (_: java.nio.file.AtomicMoveNotSupportedException) {
+                // Some platforms/filesystems do not support atomic move; a
+                // same-directory replace is still atomic enough for our docs.
+                Files.move(
+                    tmp.toPath(),
+                    target.toPath(),
+                    StandardCopyOption.REPLACE_EXISTING,
+                )
+            }
+        } catch (t: Throwable) {
+            runCatching { tmp.delete() }
+            throw t
         }
     }
 

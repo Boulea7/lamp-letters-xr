@@ -1,5 +1,6 @@
 package io.github.boulea7.lampletters.ui.writing
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -12,6 +13,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -25,7 +27,7 @@ import com.pico.spatial.ui.design.icons.PicoIcons
 import com.pico.spatial.ui.design.icons.outlined.ArrowLeft
 import com.pico.spatial.ui.platform.containers.LocalSpatialNavigator
 import io.github.boulea7.lampletters.core.model.DraftSegment
-import io.github.boulea7.lampletters.core.rules.LetterRules
+import io.github.boulea7.lampletters.core.rules.LetterIssue
 import io.github.boulea7.lampletters.core.rules.RhythmConstants
 import io.github.boulea7.lampletters.core.time.LocalDates
 import io.github.boulea7.lampletters.i18n.LampCopy
@@ -66,12 +68,30 @@ fun WritingWindowScreen(rootModifier: Modifier = Modifier) {
         unlockDate = if (draft.segment == DraftSegment.FUTURE) unlockDate else null,
     )
 
-    var sealConfirm by remember { mutableStateOf(false) }
+    // Local in-flight guard for the confirm button; the controller also has a
+    // content+time dedupe guard so no input path can commit two letters.
+    var submitting by remember { mutableStateOf(false) }
+
+    // Reset the button guard whenever the seal dialog is (re)opened.
+    LaunchedEffect(controller.writingSealConfirm) {
+        if (controller.writingSealConfirm) submitting = false
+    }
 
     fun closeWindow() {
         feedback.close()
         runCatching {
             navigator.closeWindowContainer(LampLettersController.WRITING_WINDOW_ID, LampLettersController.WRITING_WINDOW_ID)
+        }
+    }
+
+    // Controller B/Y / system Back: dismiss the seal confirmation first, then
+    // close the writing window (SPEC §5 natural back path for the secondary
+    // container). The Activity-level route also knows the lifted dialog state.
+    BackHandler {
+        if (controller.writingSealConfirm) {
+            controller.dismissWritingSealConfirm()
+        } else {
+            closeWindow()
         }
     }
 
@@ -200,6 +220,14 @@ fun WritingWindowScreen(rootModifier: Modifier = Modifier) {
                     },
                     singleLine = false,
                 )
+                if (validation.issues.any { it is LetterIssue.BlankBody }) {
+                    Text(
+                        text = copy.bodyRequired,
+                        fontSize = LampTokens.MetaSize,
+                        fontWeight = LampTokens.StrongWeight,
+                        color = LampTokens.Danger,
+                    )
+                }
                 Text(
                     text = copy.draftAutosaved,
                     fontSize = LampTokens.MetaSize,
@@ -225,7 +253,7 @@ fun WritingWindowScreen(rootModifier: Modifier = Modifier) {
                         fontWeight = LampTokens.BodyWeight,
                         color = LampTokens.Ink3,
                     )
-                    if (validation.issues.any { it is io.github.boulea7.lampletters.core.rules.LetterIssue.UnlockDateNotFuture }) {
+                    if (validation.issues.any { it is LetterIssue.UnlockDateNotFuture }) {
                         Text(
                             text = copy.dateInvalid,
                             fontSize = LampTokens.MetaSize,
@@ -246,17 +274,19 @@ fun WritingWindowScreen(rootModifier: Modifier = Modifier) {
                     LampPrimaryButton(
                         text = copy.actionSaveOrdinary,
                         onClick = {
+                            if (submitting) return@LampPrimaryButton
+                            submitting = true
                             controller.saveOrdinaryLetter(draft.title, draft.recipient, draft.body)
                             feedback.saveOrdinary()
                             closeWindow()
                         },
-                        enabled = validation.isValid,
+                        enabled = validation.isValid && !submitting,
                         modifier = Modifier.weight(1f),
                     )
                 } else {
                     LampPrimaryButton(
                         text = copy.actionSealFuture,
-                        onClick = { sealConfirm = true },
+                        onClick = { controller.requestWritingSealConfirm() },
                         enabled = validation.isValid,
                         modifier = Modifier.weight(1f),
                     )
@@ -269,21 +299,36 @@ fun WritingWindowScreen(rootModifier: Modifier = Modifier) {
             }
         }
 
-        if (sealConfirm) {
-            val displayTitle = LetterRules.displayTitle(draft.title)
+        if (controller.writingSealConfirm) {
+            val displayTitle = draft.title.trim().ifEmpty { copy.defaultTitle }
             val dateText = LocalDates.isoDate(LocalDates.epochMillis(unlockDate, zone), zone)
             LampConfirmDialog(
                 title = copy.sealConfirmTitle,
                 body = copy.sealConfirmBody(displayTitle, dateText),
                 confirmText = copy.actionConfirmSeal,
                 cancelText = copy.actionCancel,
+                confirmEnabled = !submitting,
+                opaque = settings.reduceTransparency,
                 onConfirm = {
-                    controller.sealFutureLetter(draft.title, draft.recipient, draft.body, unlockDate)
-                    feedback.sealFuture()
-                    sealConfirm = false
-                    closeWindow()
+                    if (submitting) return@LampConfirmDialog
+                    submitting = true
+                    val committed = controller.confirmWritingSeal(
+                        title = draft.title,
+                        recipient = draft.recipient,
+                        body = draft.body,
+                        unlockDate = unlockDate,
+                    )
+                    if (committed) {
+                        feedback.sealFuture()
+                        closeWindow()
+                    } else {
+                        // Validation failed (e.g. the shared draft was cleared
+                        // from the main window); the controller closed the dialog
+                        // and showed the reason; re-arm the button guard.
+                        submitting = false
+                    }
                 },
-                onDismiss = { sealConfirm = false },
+                onDismiss = { controller.dismissWritingSealConfirm() },
             )
         }
     }

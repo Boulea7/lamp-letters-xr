@@ -66,8 +66,10 @@ build:
   # TODO(创作者, 必填且真实, 面向用户展示): 按你实际使用的 AI IDE/创作工具填写。
   # 预设：Claude Code | Codex CLI | Cursor | Trae CLI | GitHub Copilot；网页表单“其他”<=10 字符。
   ai_tool: "Claude Code"
-  # 实际使用的主要模型名（本工作流由 Claude Opus 5.5 驱动实现）。
-  ai_model: "Claude Opus 5.5"
+  # 面向用户展示、必须真实：本仓库经 Claude Code 多代理工作流生产，模型按任务
+  # 分工混合使用 Claude Haiku（大规模扇出与常规修改）与 Claude Opus（关键步骤
+  # 与审查），故 ai_model 如实记录混合工具链，而非单一模型标签。
+  ai_model: "Claude（Haiku 与 Opus 混合）"
   # 至少 1 项枚举：body_tracking | hand_tracking | eye_tracking | expression_simulation |
   # avatar | mixed_reality | mixed_reality_capture | controller_support | none（none 不可与其他组合）。
   # 只勾选真机已实现并验证、且有降级路径的能力；模板默认仅声明手柄/标准交互。

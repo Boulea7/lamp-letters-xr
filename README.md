@@ -63,7 +63,7 @@ python3 -I -m unittest discover -s tools
 python3 tools/vibelab_check.py --apk app/build/outputs/apk/release/app-release-unsigned.apk
 ```
 
-当前 JVM 单元测试 105 个全部通过（领域规则、状态机、JSON 编解码与原子存储并发、导出文案中英、i18n 文案完整性、提交去重与清除竞态等）；Python 工具测试 39 项全部通过；`vibelab_check.py` 无 FAIL。
+当前 JVM 单元测试 106 个全部通过（领域规则、状态机、JSON 编解码与原子存储并发、导出文案中英、i18n 文案完整性、提交去重与清除竞态等）；Python 工具测试 39 项全部通过；`vibelab_check.py` 无 FAIL。
 
 生成品牌图标与物料（需要 Pillow）：
 
@@ -103,7 +103,7 @@ app/src/main/kotlin/io/github/boulea7/lampletters/
     ├── writing/             # WritingScreen
     └── settings/            # SettingsPanel、LockedLetterPanel
 app/src/main/assets/         # NotoSerifSC OFL 字体、CC0 启封铃声、seed_letters.json
-app/src/test/kotlin/         # 105 个 JVM 单元测试
+app/src/test/kotlin/         # 106 个 JVM 单元测试
 tools/                       # vibelab_check、make_icon、make_poster、Python 工具测试、物料字体
 store/                       # 商店图标/海报/详情图与品牌源图
 docs/                        # SPEC.md、LETTER_SOURCES.md、VIBELAB_RULES.md

@@ -63,21 +63,30 @@ python3 -I -m unittest discover -s tools
 python3 tools/vibelab_check.py --apk app/build/outputs/apk/release/app-release-unsigned.apk
 ```
 
-当前 JVM 单元测试 106 个全部通过（领域规则、状态机、JSON 编解码与原子存储并发、导出文案中英、i18n 文案完整性、提交去重与清除竞态等）；Python 工具测试 39 项全部通过；`vibelab_check.py` 无 FAIL。
+当前 JVM 单元测试 111 个全部通过（领域规则、状态机、JSON 编解码与原子存储并发、导出文案中英、i18n 文案完整性、提交去重与清除竞态等 106 个纯 JVM 测试，外加 5 个 Roborazzi/Robolectric Compose 截图测试）；Python 工具测试 39 项全部通过；`vibelab_check.py` 无 FAIL。
 
-生成品牌图标与物料（需要 Pillow）：
+生成品牌图标与商店物料（需要 Pillow）：
 
 ```sh
 python3 -m venv /tmp/lamp-assets-venv && /tmp/lamp-assets-venv/bin/pip install pillow
-# 品牌源图 + 宽海报/详情图/方海报
+
+# 商店海报/detail-1..3/方海报：先用 Roborazzi 在 JVM 上渲染真实 Compose 界面
+JAVA_HOME=$HOME/.local/share/mise/installs/java/temurin-21 \
+ANDROID_HOME=$HOME/Library/Android/sdk \
+  ./gradlew --no-daemon :app:recordStoreScreens   # -> store/screens/real-*.png
+/tmp/lamp-assets-venv/bin/python tools/make_poster.py
+
+# 品牌源图 + 程序化品牌插画（备选物料管线）
 /tmp/lamp-assets-venv/bin/python tools/make_lamp_assets.py
 # 由品牌源图生成 store/icon-1024.jpg 与包内 R1001 三层图标/SDF
 /tmp/lamp-assets-venv/bin/python tools/make_icon.py \
   --source store/source/icon-source-1024.png --accent '#C05F3C'
 ```
 
-物料全部为仓库脚本程序化绘制的原创品牌图（未使用外部图片）；`tools/make_poster.py`
-仍保留模板能力，可在提供真机截图（`--screenshot`）时生成带玻璃相框的海报。
+`tools/make_poster.py` 默认把 `store/screens/real-*.png`（真实 Compose 内容的
+JVM 渲染，详见 `store/README.md`）合成为海报与详情图；也可用
+`--screenshot` / `--desk` / `--reader` / `--writing` 换成真机截图。
+`tools/make_lamp_assets.py` 保留纯 Pillow 程序化插画管线。
 
 ## 目录结构
 
@@ -103,7 +112,7 @@ app/src/main/kotlin/io/github/boulea7/lampletters/
     ├── writing/             # WritingScreen
     └── settings/            # SettingsPanel、LockedLetterPanel
 app/src/main/assets/         # NotoSerifSC OFL 字体、CC0 启封铃声、seed_letters.json
-app/src/test/kotlin/         # 106 个 JVM 单元测试
+app/src/test/kotlin/         # 106 个纯 JVM 单元测试 + screenshot/ 下 5 个 Roborazzi 截图测试
 tools/                       # vibelab_check、make_icon、make_poster、Python 工具测试、物料字体
 store/                       # 商店图标/海报/详情图与品牌源图
 docs/                        # SPEC.md、LETTER_SOURCES.md、VIBELAB_RULES.md

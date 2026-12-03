@@ -1,28 +1,37 @@
 #!/usr/bin/env python3
-"""VibeLab Starter store-material pipeline.
+"""Store-material pipeline for 灯下回信 / Letters Under the Lamp.
 
-Produces the PICO Vibe Lab / Space Program marketing images from a screenshot and
-the bundled SIL-OFL Noto Sans SC font (no network, no Node):
+Composes the PICO Vibe Lab / Space Program marketing images from the REAL
+Compose screens rendered on the JVM by the Roborazzi/Robolectric screenshot
+tests (``app/src/test/.../screenshot/StoreScreenScreenshotTest.kt``):
 
-  store/poster-2560x1440.jpg        required wide poster, exact 2560x1440 JPG <= 5 MiB
-  store/detail-1.jpg                required detail image, exact 2560x1440 JPG <= 5 MiB
-  store/square-poster-1024.jpg      Space Program square poster, 1024x1024 JPG <= 5 MiB
+  store/screens/real-desk-default-zh.png   desk window, default season (winter)
+  store/screens/real-desk-autumn-zh.png    desk window, Autumn theme
+  store/screens/real-desk-en.png           desk window, English locale
+  store/screens/real-reader-zh.png         opened letter, Noto Serif SC body
+  store/screens/real-writing-future-zh.png  writing desk, future date picker
 
-Pass a real headset screenshot with --screenshot (any size; it is cover-fitted into
-the glass frame). Without --screenshot the script renders a clean mock of the Hello
-Space two-window UI so the committed template ships spec-valid placeholder material;
-replace it with a real capture before your own submission.
+Regenerate the screenshots first:
 
-Requirements: Pillow. Install into a virtualenv (recommended on Homebrew/uv
-Python, which is PEP 668 externally managed):
-``python3 -m venv .venv && .venv/bin/pip install pillow`` then run with
-``.venv/bin/python tools/make_poster.py``; or ``python3 -m pip install --user pillow``
-on a Python that allows user installs.
+  JAVA_HOME=$HOME/.local/share/mise/installs/java/temurin-21 \\
+  ANDROID_HOME=$HOME/Library/Android/sdk \\
+  ./gradlew --no-daemon :app:recordStoreScreens
 
-Examples:
-  python3 tools/make_poster.py
-  python3 tools/make_poster.py --screenshot store/source/hello-space-capture.png \
-      --title "我的空间应用" --title-en "My Spatial App"
+Then build the store JPGs (Pillow required; the repo uses a local venv):
+
+  /tmp/lamp-assets-venv/bin/python tools/make_poster.py
+
+Outputs (all exact pixel sizes, JPEG <= 5 MiB):
+
+  store/poster-2560x1440.jpg        wide poster, title left / real desk right
+  store/detail-1.jpg                desk window (2560x1440)
+  store/detail-2.jpg                letter reader (2560x1440)
+  store/detail-3.jpg                writing desk + future date picker (2560x1440)
+  store/square-poster-1024.jpg      Space Program square poster with the icon
+
+``--screenshot PATH`` overrides the desk image used for the poster and
+detail-1 (e.g. a future real-headset capture); ``--desk/--reader/--writing``
+override the three detail images independently.
 """
 
 from __future__ import annotations
@@ -37,11 +46,8 @@ try:
 except ImportError:  # pragma: no cover
     sys.stderr.write(
         "ERROR: Pillow is required by tools/make_poster.py.\n"
-        "Recommended (works on Homebrew/uv/PEP 668 Python):\n"
-        "  python3 -m venv .venv && .venv/bin/pip install pillow\n"
-        "  .venv/bin/python tools/make_poster.py\n"
-        "Or with uv:  uv venv && uv pip install pillow && uv run python tools/make_poster.py\n"
-        "On a non-externally-managed Python you may also use:  python3 -m pip install --user pillow\n"
+        "Use the project venv:  /tmp/lamp-assets-venv/bin/python tools/make_poster.py\n"
+        "or create one:  python3 -m venv .venv && .venv/bin/pip install pillow\n"
     )
     raise SystemExit(2)
 
@@ -49,15 +55,18 @@ W, H = 2560, 1440
 SQUARE = 1024
 MAX_JPG_BYTES = 5 * 1024 * 1024
 
-INK = (31, 36, 48)
-INK_SECONDARY = (74, 81, 96)
-INK_MUTED = (102, 112, 127)
-ACCENT = (46, 91, 255)
-ACCENT_DEEP = (31, 71, 214)
-WHITE = (255, 255, 255)
-BG_TOP = (255, 255, 255)
-BG_BOTTOM = (233, 240, 255)
-GLASS = (255, 255, 255)
+# ---- Lamp brand palette (mirrors app/src/main/.../tokens/LampTokens.kt) ----
+INK = (35, 32, 26)          # LampTokens.Ink1 warm near-black
+INK_SECONDARY = (76, 70, 60)  # Ink2
+INK_MUTED = (107, 99, 84)  # Ink3
+CLAY = (192, 95, 60)       # LampTokens.Accent
+CLAY_DEEP = (168, 78, 46)  # AccentPressed
+ESPRESSO = (46, 41, 32)    # PrimaryButtonTop
+CREAM = (255, 253, 248)    # Paper2
+PAPER_TOP = (250, 248, 243)  # Paper1
+PAPER_BOTTOM = (226, 214, 192)  # warm desk-wall gradient end
+WARM_GLOW = (214, 160, 96)
+HAIRLINE = (214, 200, 178)
 
 
 # --------------------------------------------------------------------------- #
@@ -187,7 +196,7 @@ def rounded_pill(
 # Backgrounds and frames
 # --------------------------------------------------------------------------- #
 
-def gradient_bg(size: tuple[int, int], top=BG_TOP, bottom=BG_BOTTOM) -> Image.Image:
+def gradient_bg(size: tuple[int, int], top=PAPER_TOP, bottom=PAPER_BOTTOM) -> Image.Image:
     w, h = size
     column = Image.new("RGB", (1, h))
     px = column.load()
@@ -198,12 +207,13 @@ def gradient_bg(size: tuple[int, int], top=BG_TOP, bottom=BG_BOTTOM) -> Image.Im
 
 
 def add_glows(canvas: Image.Image) -> None:
+    """Soft warm lamp-light glows (the poster's ambient lighting)."""
     w, h = canvas.size
     layer = Image.new("RGBA", canvas.size, (0, 0, 0, 0))
     d = ImageDraw.Draw(layer)
-    d.ellipse((-w * 0.18, -h * 0.28, w * 0.5, h * 0.55), fill=ACCENT + (38,))
-    d.ellipse((w * 0.62, h * 0.55, w * 1.2, h * 1.25), fill=(124, 108, 255, 40))
-    d.ellipse((w * 0.35, -h * 0.2, w * 0.9, h * 0.35), fill=(120, 190, 255, 30))
+    d.ellipse((-w * 0.18, -h * 0.28, w * 0.5, h * 0.55), fill=CLAY + (34,))
+    d.ellipse((w * 0.62, h * 0.55, w * 1.2, h * 1.25), fill=WARM_GLOW + (42,))
+    d.ellipse((w * 0.35, -h * 0.2, w * 0.9, h * 0.35), fill=(255, 226, 180, 34))
     layer = layer.filter(ImageFilter.GaussianBlur(120))
     canvas.alpha_composite(layer)
 
@@ -213,8 +223,8 @@ def decorative_rings(canvas: Image.Image, box: tuple[int, int, int, int]) -> Non
     d = ImageDraw.Draw(layer)
     x0, y0, x1, y1 = box
     cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
-    for r, alpha, width in ((760, 26, 6), (620, 34, 4), (480, 22, 3)):
-        d.ellipse((cx - r, cy - r, cx + r, cy + r), outline=ACCENT + (alpha,), width=width)
+    for r, alpha, width in ((760, 22, 6), (620, 30, 4), (480, 20, 3)):
+        d.ellipse((cx - r, cy - r, cx + r, cy + r), outline=CLAY + (alpha,), width=width)
     canvas.alpha_composite(layer)
 
 
@@ -237,12 +247,14 @@ def rounded_frame(
     shadow: bool = True,
     border: bool = True,
 ) -> None:
+    """Paste ``content`` cover-fitted into ``box`` with a rounded mask, warm
+    shadow and a light reflective rim (mirrors LampTokens glass surfaces)."""
     x0, y0, x1, y1 = box
     w, h = x1 - x0, y1 - y0
     if shadow:
         shadow_layer = Image.new("RGBA", canvas.size, (0, 0, 0, 0))
         sd = ImageDraw.Draw(shadow_layer)
-        sd.rounded_rectangle((x0, y0 + 26, x1, y1 + 26), radius=radius, fill=(31, 36, 48, 90))
+        sd.rounded_rectangle((x0, y0 + 26, x1, y1 + 26), radius=radius, fill=(66, 50, 30, 96))
         shadow_layer = shadow_layer.filter(ImageFilter.GaussianBlur(34))
         canvas.alpha_composite(shadow_layer)
     mask = Image.new("L", (w, h), 0)
@@ -251,214 +263,244 @@ def rounded_frame(
     canvas.paste(fitted, (x0, y0), mask)
     if border:
         bd = ImageDraw.Draw(canvas)
-        bd.rounded_rectangle(box, radius=radius, outline=(255, 255, 255, 230), width=4)
+        bd.rounded_rectangle(box, radius=radius, outline=(255, 255, 255, 235), width=4)
         bd.rounded_rectangle(
-            (x0 + 3, y0 + 3, x1 - 3, y1 - 3), radius=radius - 3, outline=ACCENT + (60,), width=2
+            (x0 + 3, y0 + 3, x1 - 3, y1 - 3), radius=radius - 3, outline=CLAY + (56,), width=2
         )
 
 
-# --------------------------------------------------------------------------- #
-# Built-in mock of the Hello Space two-window UI (placeholder screenshot)
-# --------------------------------------------------------------------------- #
+def measure_bullet_list(draw: ImageDraw.ImageDraw, items: list[str],
+                        font: ImageFont.ImageFont, max_text_width: int, gap: int = 40) -> int:
+    """Total pixel height of [draw_bullet_list] for the same inputs."""
+    line_h = font.size + 14
+    total = 0
+    for item in items:
+        lines = wrap_cjk(draw, item, font, max_text_width - 44)
+        total += len(lines) * line_h + gap - 14
+    return total
 
-def render_mock_screenshot(w: int, h: int, font_path: Path | None = None) -> Image.Image:
-    """Clean side-by-side mock of the Hello Space main window + second window."""
-    img = gradient_bg((w, h), (252, 253, 255), (238, 244, 255)).convert("RGBA")
-    d = ImageDraw.Draw(img)
-    s = h / 900.0  # proportional scale against the reference 900 px height
 
-    def f(size: int, weight: int = 700) -> ImageFont.FreeTypeFont:
-        return load_font(max(12, int(size * s)), weight, font_path)
-
-    p = int(42 * s)
-
-    def card(box: tuple[int, int, int, int], radius: int, fill=(255, 255, 255, 252),
-             outline=(214, 226, 250, 255), width: int = 2) -> None:
-        # Soft shadow.
-        sh = Image.new("RGBA", img.size, (0, 0, 0, 0))
-        sd = ImageDraw.Draw(sh)
-        sd.rounded_rectangle(
-            (box[0], box[1] + int(18 * s), box[2], box[3] + int(18 * s)),
-            radius=radius, fill=(31, 36, 48, 70),
-        )
-        sh = sh.filter(ImageFilter.GaussianBlur(int(22 * s)))
-        img.alpha_composite(sh)
-        d.rounded_rectangle(box, radius=radius, fill=fill,
-                            outline=outline, width=max(1, int(width * s)))
-
-    # ---- Main window (left, ~64% width) ----
-    main_box = (p, p, int(w * 0.635), h - p)
-    mx0, my0, mx1, my1 = main_box
-    card(main_box, int(34 * s))
-
-    # Chrome dots + title.
-    dot_y = my0 + int(36 * s)
-    for i, color in enumerate(((255, 95, 86), (255, 189, 46), (39, 201, 63))):
-        dx = mx0 + int(36 * s) + i * int(42 * s)
-        dr = int(11 * s)
-        d.ellipse((dx - dr, dot_y - dr, dx + dr, dot_y + dr), fill=color)
-    d.text((mx0 + int(180 * s), dot_y - int(19 * s)),
-           "Hello Space · 你好，空间", font=f(26, 600), fill=INK_MUTED)
-
-    inner_x = mx0 + int(44 * s)
-    inner_w = mx1 - mx0 - int(88 * s)
-    cy = my0 + int(128 * s)
-    d.text((inner_x, cy), "你好，空间", font=f(82, 700), fill=INK)
-    cy += int(108 * s)
-    cy_end = draw_text_block(
-        d, "最小高质量 PICO Spatial Compose 模板：主窗口与独立第二窗口实时同步。",
-        (inner_x, cy), f(29, 400), INK_SECONDARY, max_width=inner_w, line_gap=int(10 * s),
-    )
-    cy = cy_end + int(40 * s)
-
-    # Counter card with number and CTA.
-    counter_h = int(236 * s)
-    counter_box = (inner_x, cy, mx1 - int(44 * s), cy + counter_h)
-    d.rounded_rectangle(counter_box, radius=int(26 * s), fill=(242, 245, 250, 255),
-                        outline=(222, 230, 246, 255), width=max(1, int(2 * s)))
-    d.text((counter_box[0] + int(34 * s), counter_box[1] + int(26 * s)),
-           "本次问候计数", font=f(29, 600), fill=INK_SECONDARY)
-    d.text((counter_box[0] + int(30 * s), counter_box[1] + int(66 * s)),
-           "3", font=f(104, 700), fill=ACCENT)
-    btn_font = f(32, 700)
-    btn_text = "打个招呼 +1"
-    btn_w = int(text_width(d, btn_text, btn_font)) + int(88 * s)
-    btn_h = int(92 * s)
-    btn_box = (counter_box[2] - btn_w - int(30 * s),
-               counter_box[1] + (counter_h - btn_h) // 2,
-               counter_box[2] - int(30 * s),
-               counter_box[1] + (counter_h + btn_h) // 2)
-    rounded_pill(d, btn_box, fill=ACCENT, radius=btn_h // 2)
-    d.text((btn_box[0] + int(44 * s), btn_box[1] + int(22 * s)),
-           btn_text, font=btn_font, fill=WHITE)
-
-    # ---- Second window (right, ~33% width, slightly inset vertically) ----
-    comp_box = (int(w * 0.672), p + int(56 * s), w - p, h - p - int(56 * s))
-    cx0, cy0, cx1, cy1 = comp_box
-    card(comp_box, int(30 * s), outline=ACCENT + (130,), width=3)
-    c_inner = cx0 + int(36 * s)
-    c_w = cx1 - cx0 - int(72 * s)
-    d.text((c_inner, cy0 + int(44 * s)), "第二窗口", font=f(42, 700), fill=INK)
-    d.text((c_inner, cy0 + int(112 * s)), "Second window", font=f(26, 600), fill=INK_MUTED)
-    d.text((c_inner, cy0 + int(196 * s)), "3", font=f(104, 700), fill=ACCENT)
-    d.text((c_inner, cy0 + int(330 * s)), "状态实时同步", font=f(27, 400), fill=INK_SECONDARY)
-    close_font = f(28, 700)
-    close_text = "关闭第二窗口"
-    close_w = int(text_width(d, close_text, close_font)) + int(64 * s)
-    close_h = int(76 * s)
-    close_box = (c_inner, cy1 - close_h - int(40 * s), c_inner + close_w, cy1 - int(40 * s))
-    rounded_pill(d, close_box, fill=ACCENT, radius=close_h // 2)
-    d.text((close_box[0] + int(32 * s), close_box[1] + int(17 * s)),
-           close_text, font=close_font, fill=WHITE)
-    return img
+def draw_bullet_list(
+    draw: ImageDraw.ImageDraw,
+    items: list[str],
+    xy: tuple[int, int],
+    max_width: int,
+    font: ImageFont.ImageFont,
+    gap: int = 34,
+    marker_color: tuple[int, int, int] = CLAY,
+    text_fill: tuple[int, int, int] = INK_SECONDARY,
+) -> int:
+    """Draw clay-dot feature lines with CJK wrapping; returns the y after."""
+    x, y = xy
+    line_h = font.size + 14
+    for item in items:
+        lines = wrap_cjk(draw, item, font, max_width - 44)
+        dot_cy = y + font.size // 2 + 4
+        draw.ellipse((x, dot_cy - 7, x + 14, dot_cy + 7), fill=marker_color)
+        ty = y
+        for line in lines:
+            draw.text((x + 34, ty), line, font=font, fill=text_fill)
+            ty += line_h
+        y = ty + gap - 14
+    return y
 
 
 # --------------------------------------------------------------------------- #
-# Poster / detail / square compositions
+# Compositions
 # --------------------------------------------------------------------------- #
 
-def make_wide_poster(screenshot: Image.Image | None, font_path: Path | None,
+POSTER_CHIPS = [
+    "注视 1 秒启封",
+    "未来信日期封存",
+    "春夏秋冬主题",
+    "2200–4000K 色温",
+    "字号 18–34sp",
+    "行距 1.5–2.2",
+    "TXT / PNG 导出",
+    "离线 · 无账号",
+    "中文 / English",
+]
+
+POSTER_SUBTITLE = (
+    "暖色台灯下的安静空间写信应用：注视信封约一秒启封，信纸在独立窗口以衬线排版展开；"
+    "写给未来的自己，约定启封日期，到期前只显示倒计时。"
+)
+
+POSTER_FOOTER = "github.com/Boulea7/lamp-letters-xr  ·  MIT License  ·  PICO Space Pro / Vibe Lab"
+
+
+def make_wide_poster(desk: Image.Image, font_path: Path | None,
                      title_zh: str, title_en: str, subtitle: str) -> Image.Image:
     canvas = gradient_bg((W, H)).convert("RGBA")
     add_glows(canvas)
     d = ImageDraw.Draw(canvas)
 
     font_badge = load_font(34, 600, font_path)
-    font_title = load_font(168, 700, font_path)
-    font_title_en = load_font(104, 700, font_path)
-    font_sub = load_font(42, 400, font_path)
-    font_chip = load_font(32, 600, font_path)
-    font_footer = load_font(30, 400, font_path)
+    font_title = load_font(176, 700, font_path)
+    font_title_en = load_font(88, 700, font_path)
+    font_sub = load_font(40, 400, font_path)
+    font_chip = load_font(30, 600, font_path)
+    font_footer = load_font(28, 400, font_path)
+    font_caption = load_font(34, 600, font_path)
 
     left_x = 150
-    # Badge pill.
-    badge_text = "PICO SPATIAL COMPOSE · VIBELAB STARTER"
+    # Brand badge.
+    badge_text = "PICO SPATIAL COMPOSE · 空间写信"
     bw = text_width(d, badge_text, font_badge) + 64
-    rounded_pill(d, (left_x, 132, left_x + int(bw), 206), fill=ACCENT, radius=37)
-    d.text((left_x + 32, 146), badge_text, font=font_badge, fill=WHITE)
+    rounded_pill(d, (left_x, 128, left_x + int(bw), 202), fill=CLAY, radius=37)
+    d.text((left_x + 32, 142), badge_text, font=font_badge, fill=CREAM)
 
-    # Titles.
-    d.text((left_x - 6, 250), title_zh, font=font_title, fill=INK)
-    d.text((left_x, 470), title_en, font=font_title_en, fill=ACCENT)
+    # Titles (title left; the real desk screen sits on the right).
+    d.text((left_x - 8, 238), title_zh, font=font_title, fill=INK)
+    d.text((left_x + 4, 468), title_en, font=font_title_en, fill=CLAY_DEEP)
 
-    # Subtitle (kept short so it stays above the feature chips).
-    draw_text_block(d, subtitle, (left_x, 648), font_sub, INK_SECONDARY,
-                    max_width=1020, line_gap=14)
+    # Subtitle.
+    draw_text_block(d, subtitle, (left_x, 628), font_sub, INK_SECONDARY,
+                    max_width=1010, line_gap=16)
 
-    # Feature chips.
-    chips = ["多窗口 Multi-window", "中英双语 ZH/EN", "60dp 热区", "16KB 对齐"]
+    # Feature chips (wrap into rows within the left column).
     cx = left_x
-    cy = 900
-    for chip in chips:
+    cy = 906
+    for chip in POSTER_CHIPS:
         cw = int(text_width(d, chip, font_chip)) + 56
         ch = 72
-        if cx + cw > 1180:
+        if cx + cw > 1200:
             cx = left_x
             cy += 92
-        rounded_pill(d, (cx, cy, cx + cw, cy + ch), fill=(255, 255, 255, 235),
-                     outline=(210, 222, 246, 255), width=2, radius=36)
-        d.text((cx + 28, cy + 16), chip, font=font_chip, fill=INK)
+        rounded_pill(d, (cx, cy, cx + cw, cy + ch), fill=(255, 255, 255, 238),
+                     outline=HAIRLINE + (255,), width=2, radius=36)
+        d.ellipse((cx + 26, cy + ch // 2 - 7, cx + 40, cy + ch // 2 + 7), fill=CLAY)
+        d.text((cx + 52, cy + 16), chip, font=font_chip, fill=INK)
         cx += cw + 24
 
-    d.text((left_x, 1300), "github.com/Boulea7/vibelab-starter  ·  Fork · Build · Ship to Vibe Lab",
-           font=font_footer, fill=INK_MUTED)
+    d.text((left_x, 1306), POSTER_FOOTER, font=font_footer, fill=INK_MUTED)
 
-    # Right-side glass frame with screenshot/mock.
-    frame_box = (1230, 300, 2420, 1080)
+    # Right-side real desk screenshot in an aspect-matched glass frame.
+    frame_box = (1230, 300, 2420, 1022)  # 1190x722 ~= desk 2240x1360 (1.647)
     decorative_rings(canvas, (1180, 240, 2470, 1140))
-    shot = screenshot if screenshot is not None else render_mock_screenshot(
-        frame_box[2] - frame_box[0], frame_box[3] - frame_box[1], font_path
-    )
-    rounded_frame(canvas, shot, frame_box, radius=44)
+    rounded_frame(canvas, desk, frame_box, radius=44)
 
-    # Small floating caption under the frame.
-    cap_font = load_font(34, 600, font_path)
-    rounded_pill(d, (1230, 1110, 1760, 1180), fill=INK + (235,), radius=35)
-    d.text((1262, 1126), "主窗口 + 独立第二窗口", font=cap_font, fill=WHITE)
+    # Floating caption pill under the frame.
+    caption = "书桌 · 信纸 · 写信台  三窗口协同"
+    cap_w = int(text_width(d, caption, font_caption)) + 64
+    rounded_pill(d, (1230, 1062, 1230 + cap_w, 1132), fill=ESPRESSO + (238,), radius=35)
+    d.text((1262, 1078), caption, font=font_caption, fill=CREAM)
 
     return canvas.convert("RGB")
 
 
-def make_detail(screenshot: Image.Image | None, font_path: Path | None,
-                caption_zh: str, caption_en: str) -> Image.Image:
-    canvas = gradient_bg((W, H), (255, 255, 255), (228, 238, 255)).convert("RGBA")
+def make_detail_wide(shot: Image.Image, font_path: Path | None,
+                     caption_zh: str, caption_en: str) -> Image.Image:
+    """Detail image for the wide desk shot: caption band + centered frame."""
+    canvas = gradient_bg((W, H), (255, 253, 248), (224, 212, 188)).convert("RGBA")
     add_glows(canvas)
     d = ImageDraw.Draw(canvas)
-    font_cap = load_font(92, 700, font_path)
-    font_cap_en = load_font(46, 700, font_path)
-    d.text((110, 70), caption_zh, font=font_cap, fill=INK)
-    d.text((114, 196), caption_en, font=font_cap_en, fill=ACCENT)
 
-    frame_box = (80, 290, 2480, 1360)
-    shot = screenshot if screenshot is not None else render_mock_screenshot(
-        frame_box[2] - frame_box[0], frame_box[3] - frame_box[1], font_path
-    )
+    font_cap = load_font(84, 700, font_path)
+    font_cap_en = load_font(40, 700, font_path)
+    d.text((110, 64), caption_zh, font=font_cap, fill=INK)
+    d.text((114, 172), caption_en, font=font_cap_en, fill=CLAY_DEEP)
+
+    # Aspect-preserving frame inside the band below the caption.
+    area = (80, 268, 2480, 1408)
+    ax0, ay0, ax1, ay1 = area
+    aw, ah = ax1 - ax0, ay1 - ay0
+    src_ar = shot.size[0] / shot.size[1]
+    frame_h = ah
+    frame_w = int(frame_h * src_ar)
+    if frame_w > aw:
+        frame_w = aw
+        frame_h = int(frame_w / src_ar)
+    fx0 = ax0 + (aw - frame_w) // 2
+    fy0 = ay0 + (ah - frame_h) // 2
+    frame_box = (fx0, fy0, fx0 + frame_w, fy0 + frame_h)
+    decorative_rings(canvas, (fx0 - 120, fy0 - 80, fx0 + frame_w + 120, fy0 + frame_h + 80))
     rounded_frame(canvas, shot, frame_box, radius=40)
+    return canvas.convert("RGB")
+
+
+def make_detail_side(shot: Image.Image, font_path: Path | None,
+                     caption_zh: str, caption_en: str, bullets: list[str],
+                     frame_side: str) -> Image.Image:
+    """Detail image for the portrait reader or the near-square writing shot:
+    caption band, aspect-matched frame on one side, bullet list on the other."""
+    canvas = gradient_bg((W, H), (255, 253, 248), (224, 212, 188)).convert("RGBA")
+    add_glows(canvas)
+    d = ImageDraw.Draw(canvas)
+
+    font_cap = load_font(76, 700, font_path)
+    font_cap_en = load_font(38, 700, font_path)
+    font_bullet = load_font(36, 500, font_path)
+    d.text((110, 60), caption_zh, font=font_cap, fill=INK)
+    d.text((114, 160), caption_en, font=font_cap_en, fill=CLAY_DEEP)
+
+    top, bottom = 250, 1408
+    if frame_side == "right":
+        frame_area = (1500, top, 2470, bottom)
+        bullet_x = 118
+        bullet_max_w = 1300
+    else:  # frame on the left, bullets on the right
+        frame_area = (90, top, 1560, bottom)
+        bullet_x = 1640
+        bullet_max_w = 820
+
+    ax0, ay0, ax1, ay1 = frame_area
+    aw, ah = ax1 - ax0, ay1 - ay0
+    src_ar = shot.size[0] / shot.size[1]
+    frame_h = ah
+    frame_w = int(frame_h * src_ar)
+    if frame_w > aw:
+        frame_w = aw
+        frame_h = int(frame_w / src_ar)
+    fx0 = ax0 + (aw - frame_w) // 2
+    fy0 = ay0 + (ah - frame_h) // 2
+    frame_box = (fx0, fy0, fx0 + frame_w, fy0 + frame_h)
+    rounded_frame(canvas, shot, frame_box, radius=40)
+
+    # Tight glass card around the bullet list, vertically centered on the frame.
+    block_h = measure_bullet_list(d, bullets, font_bullet, bullet_max_w, gap=40)
+    pad_x, pad_y = 36, 44
+    card_w = bullet_max_w + 34 + pad_x * 2
+    card_h = block_h + pad_y * 2
+    card_x = bullet_x - pad_x
+    card_y0 = int((frame_box[1] + frame_box[3]) / 2 - card_h / 2)
+    card_layer = Image.new("RGBA", canvas.size, (0, 0, 0, 0))
+    cd = ImageDraw.Draw(card_layer)
+    cd.rounded_rectangle((card_x, card_y0, card_x + card_w, card_y0 + card_h),
+                         radius=36, fill=(255, 255, 255, 214),
+                         outline=HAIRLINE + (255,), width=2)
+    canvas.alpha_composite(card_layer)
+    draw_bullet_list(d, bullets, (bullet_x, card_y0 + pad_y), bullet_max_w,
+                     font_bullet, gap=40)
     return canvas.convert("RGB")
 
 
 def make_square_poster(icon: Image.Image | None, font_path: Path | None,
                        title_zh: str, title_en: str) -> Image.Image:
-    canvas = gradient_bg((SQUARE, SQUARE), (255, 255, 255), (226, 237, 255)).convert("RGBA")
+    canvas = gradient_bg((SQUARE, SQUARE), (250, 248, 243), (226, 214, 192)).convert("RGBA")
     add_glows(canvas)
     d = ImageDraw.Draw(canvas)
     if icon is not None:
-        icon = cover_fit(icon.convert("RGBA"), 460, 460)
-        mask = Image.new("L", (460, 460), 0)
-        ImageDraw.Draw(mask).rounded_rectangle((0, 0, 460, 460), radius=104, fill=255)
-        # Soft shadow under icon.
+        icon_box = (282, 196, 742, 656)  # 460x460
+        # Soft shadow under the icon.
         sh = Image.new("RGBA", (SQUARE, SQUARE), (0, 0, 0, 0))
         sd = ImageDraw.Draw(sh)
-        sd.rounded_rectangle((282, 250, 742, 710), radius=104, fill=(31, 36, 48, 80))
+        sd.rounded_rectangle((282, 226, 742, 686), radius=104, fill=(66, 50, 30, 80))
         sh = sh.filter(ImageFilter.GaussianBlur(30))
         canvas.alpha_composite(sh)
-        canvas.paste(icon, (282, 220), mask)
+        mask = Image.new("L", (460, 460), 0)
+        ImageDraw.Draw(mask).rounded_rectangle((0, 0, 460, 460), radius=104, fill=255)
+        icon_fit = cover_fit(icon.convert("RGBA"), 460, 460)
+        canvas.paste(icon_fit, (icon_box[0], icon_box[1]), mask)
+        bd = ImageDraw.Draw(canvas)
+        bd.rounded_rectangle(icon_box, radius=104, outline=(255, 255, 255, 235), width=4)
+
     font_title = load_font(118, 700, font_path)
-    font_en = load_font(64, 700, font_path)
+    font_en = load_font(58, 700, font_path)
     zh_w = text_width(d, title_zh, font_title)
-    d.text(((SQUARE - zh_w) / 2, 760), title_zh, font=font_title, fill=INK)
+    d.text(((SQUARE - zh_w) / 2, 742), title_zh, font=font_title, fill=INK)
     en_w = text_width(d, title_en, font_en)
-    d.text(((SQUARE - en_w) / 2, 900), title_en, font=font_en, fill=ACCENT)
+    d.text(((SQUARE - en_w) / 2, 884), title_en, font=font_en, fill=CLAY_DEEP)
     return canvas.convert("RGB")
 
 
@@ -475,54 +517,93 @@ def save_jpg_limited(image: Image.Image, path: Path, max_bytes: int) -> int:
     raise RuntimeError("could not compress JPEG under limit")
 
 
+def load_shot(path: Path, role: str) -> Image.Image:
+    if not path.exists():
+        print(f"ERROR: {role} screenshot not found: {path}", file=sys.stderr)
+        print("       Generate the real Compose screens first:", file=sys.stderr)
+        print("       ./gradlew --no-daemon :app:recordStoreScreens", file=sys.stderr)
+        raise SystemExit(2)
+    img = Image.open(path)
+    print(f"[..] {role}: {path} ({img.size[0]}x{img.size[1]})")
+    return img
+
+
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Generate Vibe Lab poster/detail/square JPGs.")
+    parser = argparse.ArgumentParser(description="Generate 灯下回信 store poster/detail/square JPGs from real Compose screenshots.")
     default_root = Path(__file__).resolve().parent.parent
     parser.add_argument("--root", type=Path, default=default_root)
     parser.add_argument("--out-dir", type=Path, default=None, help="Output directory (default: <root>/store)")
-    parser.add_argument("--screenshot", type=Path, default=None, help="Real screenshot PNG/JPG (any size)")
+    parser.add_argument("--screens-dir", type=Path, default=None, help="Screenshot directory (default: <root>/store/screens)")
+    parser.add_argument("--desk", type=Path, default=None, help="Desk screenshot (default: store/screens/real-desk-default-zh.png)")
+    parser.add_argument("--reader", type=Path, default=None, help="Reader screenshot (default: store/screens/real-reader-zh.png)")
+    parser.add_argument("--writing", type=Path, default=None, help="Writing screenshot (default: store/screens/real-writing-future-zh.png)")
+    parser.add_argument("--screenshot", type=Path, default=None,
+                        help="Override the desk image for the poster and detail-1 (e.g. a headset capture)")
     parser.add_argument("--font", type=Path, default=None, help="TTF/OTF font (default: bundled Noto Sans SC)")
-    parser.add_argument("--title", default="你好，空间", help="Chinese title")
-    parser.add_argument("--title-en", default="Hello Space", help="English title")
-    parser.add_argument(
-        "--subtitle",
-        default="最小高质量 PICO Spatial Compose 模板：主窗口 + 独立第二窗口多窗协同，"
-        "中英双语、减少透明度、60dp 热区与 R1001 图标管线。",
-    )
-    parser.add_argument("--caption", default="多窗口协同 · 状态实时同步")
-    parser.add_argument("--caption-en", default="Multi-window spatial app with synced state")
+    parser.add_argument("--title", default="灯下回信")
+    parser.add_argument("--title-en", default="Letters Under the Lamp")
+    parser.add_argument("--subtitle", default=POSTER_SUBTITLE)
     args = parser.parse_args(argv)
 
     root = args.root.resolve()
     out_dir = (args.out_dir or (root / "store")).resolve()
+    screens_dir = (args.screens_dir or (root / "store" / "screens")).resolve()
     out_dir.mkdir(parents=True, exist_ok=True)
     font_path = args.font.resolve() if args.font else None
 
-    screenshot = None
-    if args.screenshot is not None:
-        shot_path = args.screenshot.resolve()
-        if not shot_path.exists():
-            print(f"ERROR: screenshot not found: {shot_path}", file=sys.stderr)
-            return 2
-        screenshot = Image.open(shot_path)
-        print(f"[..] using screenshot {shot_path} ({screenshot.size})")
-    else:
-        print("[..] no --screenshot given; rendering built-in Hello Space mock placeholder")
+    desk_path = (args.screenshot or args.desk or (screens_dir / "real-desk-default-zh.png")).resolve()
+    reader_path = (args.reader or (screens_dir / "real-reader-zh.png")).resolve()
+    writing_path = (args.writing or (screens_dir / "real-writing-future-zh.png")).resolve()
 
-    poster = make_wide_poster(screenshot, font_path, args.title, args.title_en, args.subtitle)
-    detail = make_detail(screenshot, font_path, args.caption, args.caption_en)
+    desk = load_shot(desk_path, "desk")
+    reader = load_shot(reader_path, "reader")
+    writing = load_shot(writing_path, "writing")
+
+    poster = make_wide_poster(desk, font_path, args.title, args.title_en, args.subtitle)
+    detail1 = make_detail_wide(
+        desk, font_path,
+        "书桌主窗 · 暖色台灯与信匣",
+        "The desk: lamp, envelope shelf and control rail",
+    )
+    detail2 = make_detail_side(
+        reader, font_path,
+        "信纸阅读窗 · 衬线排版与出处",
+        "Letter reader: serif typography, source notes, export",
+        [
+            "Noto Serif SC 衬线正文，标题与书信同一体",
+            "字号 18–34sp、行距 1.5–2.2 可调并记忆滚动",
+            "三封公有领域名人书信，附出处与版权依据",
+            "导出 UTF-8 文本与衬线排版 PNG",
+        ],
+        frame_side="right",
+    )
+    detail3 = make_detail_side(
+        writing, font_path,
+        "写信台 · 写给未来的自己",
+        "Writing desk: ordinary letters or date-locked future letters",
+        [
+            "普通信件保存即入信匣",
+            "未来信选择启封日期（最早明天）",
+            "到期前信封只显示倒计时",
+            "草稿自动保存，封存二次确认",
+        ],
+        frame_side="left",
+    )
 
     icon = None
     for candidate in (root / "store/icon-1024.jpg",
-                     root / "app/src/main/res/mipmap-xxxhdpi/ic_spatial_launcher.png"):
+                      root / "app/src/main/res/mipmap-xxxhdpi/ic_spatial_launcher.png"):
         if candidate.exists():
             icon = Image.open(candidate)
+            print(f"[..] icon: {candidate} ({icon.size[0]}x{icon.size[1]})")
             break
     square = make_square_poster(icon, font_path, args.title, args.title_en)
 
     outputs = [
         (poster, out_dir / "poster-2560x1440.jpg", (W, H)),
-        (detail, out_dir / "detail-1.jpg", (W, H)),
+        (detail1, out_dir / "detail-1.jpg", (W, H)),
+        (detail2, out_dir / "detail-2.jpg", (W, H)),
+        (detail3, out_dir / "detail-3.jpg", (W, H)),
         (square, out_dir / "square-poster-1024.jpg", (SQUARE, SQUARE)),
     ]
     ok = True
@@ -537,7 +618,7 @@ def main(argv: list[str] | None = None) -> int:
     if not ok:
         print("ERROR: poster pipeline verification failed.", file=sys.stderr)
         return 1
-    print("Poster pipeline complete. Replace the mock detail image with a real headset screenshot before submission.")
+    print("Poster pipeline complete: all store images use real Compose JVM renders.")
     return 0
 
 

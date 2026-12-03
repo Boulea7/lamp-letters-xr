@@ -11,6 +11,14 @@ activityCompose = "1.10.1"
 # Pure-JVM unit tests only; never packaged into the APK.
 junit = "4.13.2"
 orgJson = "20240303"
+# JVM Compose screenshot tests (app/src/test/.../screenshot) render the real
+# inner Compose screens under Robolectric. testImplementation only.
+# Roborazzi 1.8x ships Kotlin 2.3 metadata which the repo's Kotlin 2.1.20
+# compiler cannot read; 1.49.0 is the newest 1.4x line built with compatible
+# Kotlin metadata and still provides captureRoboImage { Compose }.
+roborazzi = "1.49.0"
+robolectric = "4.18.1"
+androidxTestCore = "1.6.1"
 
 [libraries]
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
@@ -29,6 +37,11 @@ junit = { group = "junit", name = "junit", version.ref = "junit" }
 # Real org.json implementation on the JVM test classpath; the Android runtime
 # provides its own platform org.json for main sources.
 org-json = { group = "org.json", name = "json", version.ref = "orgJson" }
+# Roborazzi + Robolectric JVM screenshot rendering (store/screens/real-*.png).
+roborazzi = { group = "io.github.takahirom.roborazzi", name = "roborazzi", version.ref = "roborazzi" }
+roborazzi-compose = { group = "io.github.takahirom.roborazzi", name = "roborazzi-compose", version.ref = "roborazzi" }
+robolectric = { group = "org.robolectric", name = "robolectric", version.ref = "robolectric" }
+androidx-test-core = { group = "androidx.test", name = "core", version.ref = "androidxTestCore" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }

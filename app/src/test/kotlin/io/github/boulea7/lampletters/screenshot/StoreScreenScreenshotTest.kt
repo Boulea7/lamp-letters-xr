@@ -1,0 +1,231 @@
+package io.github.boulea7.lampletters.screenshot
+
+import android.app.Application
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import com.github.takahirom.roborazzi.captureRoboImage
+import io.github.boulea7.lampletters.core.model.LocaleTag
+import io.github.boulea7.lampletters.core.model.Letter
+import io.github.boulea7.lampletters.core.model.Season
+import io.github.boulea7.lampletters.core.stats.LetterStatisticsCalculator
+import io.github.boulea7.lampletters.i18n.LampStrings
+import io.github.boulea7.lampletters.state.LampLettersController
+import io.github.boulea7.lampletters.tokens.LampTokens
+import io.github.boulea7.lampletters.tokens.SeasonTheme
+import io.github.boulea7.lampletters.tokens.lampLightColor
+import io.github.boulea7.lampletters.ui.common.rememberLampSerifFamily
+import io.github.boulea7.lampletters.ui.desk.DeskCapsule
+import io.github.boulea7.lampletters.ui.desk.DeskForegroundContent
+import io.github.boulea7.lampletters.ui.desk.DeskScene
+import io.github.boulea7.lampletters.ui.reader.ReaderContent
+import io.github.boulea7.lampletters.ui.writing.WritingDeskContent
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import java.io.DataInputStream
+import java.io.File
+import java.io.FileInputStream
+
+/**
+ * Renders the app's REAL Compose window content on the JVM (Robolectric NATIVE
+ * graphics + Roborazzi) and writes the store screenshots to the directory in
+ * the `store.screens.dir` system property (set by the Gradle test tasks):
+ *
+ *   real-desk-default-zh.png   desk 1120x680dp, default AUTO season (winter in
+ *                              December), 3 seed envelopes + sealed future card
+ *   real-desk-autumn-zh.png    same desk with the Autumn season theme
+ *   real-desk-en.png           English locale of the desk window
+ *   real-reader-zh.png         opened 傅雷 letter with serif body + source card
+ *   real-writing-future-zh.png writing desk in FUTURE segment with date picker
+ *
+ * The Spatial SDK panel/scene hosts (`Augment`, `Subwindow`, window containers,
+ * spatial navigator/haptics locals) are intentionally not rendered: the tests
+ * target the inner content composables ([DeskForegroundContent] +
+ * [DeskScene] + [DeskCapsule], [ReaderContent], [WritingDeskContent]) which are
+ * the exact trees inside the Spatial panels. Run via
+ * `./gradlew :app:recordStoreScreens` to write directly into store/screens/.
+ */
+@RunWith(RobolectricTestRunner::class)
+class StoreScreenScreenshotTest {
+
+    @Test
+    @Config(qualifiers = DESK_QUALIFIERS, application = Application::class)
+    fun realDeskDefaultSeasonZh() {
+        val controller = StoreScreenFixtures.deskController(LocaleTag.ZH_CN)
+        captureStorePng("real-desk-default-zh.png") { DeskCaptureHost(controller) }
+    }
+
+    @Test
+    @Config(qualifiers = DESK_QUALIFIERS, application = Application::class)
+    fun realDeskOtherSeasonAutumnZh() {
+        val controller = StoreScreenFixtures.deskController(LocaleTag.ZH_CN, Season.AUTUMN)
+        captureStorePng("real-desk-autumn-zh.png") { DeskCaptureHost(controller) }
+    }
+
+    @Test
+    @Config(qualifiers = DESK_QUALIFIERS, application = Application::class)
+    fun realDeskEnglishLocale() {
+        val controller = StoreScreenFixtures.deskController(LocaleTag.EN_US)
+        captureStorePng("real-desk-en.png") { DeskCaptureHost(controller) }
+    }
+
+    @Test
+    @Config(qualifiers = READER_QUALIFIERS, application = Application::class)
+    fun realReaderOpenedSerifZh() {
+        val letter: Letter = StoreScreenFixtures.fuleiLetter()
+        captureStorePng("real-reader-zh.png") { ReaderCaptureHost(letter, LocaleTag.ZH_CN) }
+    }
+
+    @Test
+    @Config(qualifiers = WRITING_QUALIFIERS, application = Application::class)
+    fun realWritingFutureDatePickerZh() {
+        val controller = StoreScreenFixtures.writingController(LocaleTag.ZH_CN)
+        captureStorePng("real-writing-future-zh.png") { WritingCaptureHost(controller) }
+    }
+
+    private fun captureStorePng(fileName: String, content: @Composable () -> Unit) {
+        val dir = File(System.getProperty("store.screens.dir") ?: "build/store-screens")
+        dir.mkdirs()
+        val out = File(dir, fileName)
+        // roborazzi.test.record=true is set by the Gradle Test tasks; without
+        // it Roborazzi defaults to task type None and silently no-ops.
+        captureRoboImage(out.absolutePath) { content() }
+
+        assertTrue("screenshot was not written: ${out.absolutePath}", out.exists())
+        assertTrue("screenshot too small: ${out.absolutePath} (${out.length()} bytes)", out.length() > 30_000)
+        // Read dimensions straight from the PNG IHDR chunk. BitmapFactory.decodeFile
+        // trips Robolectric's FileDescriptor interceptor on JDK 21 module access.
+        val (width, height) = readPngDimensions(out)
+        assertTrue("screenshot has no decodable dimensions: ${out.absolutePath}", width > 0 && height > 0)
+        println("STORE_SCREEN $fileName ${width}x${height} ${out.length()}B -> ${out.absolutePath}")
+    }
+
+    /** Parses the PNG IHDR width/height (big-endian uint32 at bytes 16..23). */
+    private fun readPngDimensions(png: File): Pair<Int, Int> {
+        DataInputStream(FileInputStream(png)).use { input ->
+            val signature = ByteArray(8)
+            input.readFully(signature)
+            check(signature.contentEquals(
+                byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A),
+            )) {
+                "not a PNG: ${png.absolutePath}"
+            }
+            input.readInt() // IHDR chunk length
+            val type = ByteArray(4)
+            input.readFully(type)
+            check(type.contentEquals("IHDR".toByteArray())) { "missing IHDR: ${png.absolutePath}" }
+            val width = input.readInt()
+            val height = input.readInt()
+            return width to height
+        }
+    }
+
+    @Composable
+    private fun DeskCaptureHost(controller: LampLettersController) {
+        val copy = controller.copy
+        val settings = controller.settings
+        val season = SeasonTheme.forSeason(controller.resolvedSeason())
+        val lampColor = lampLightColor(settings.lampColorTempK)
+        val presentations = controller.deskPresentations()
+        val stats = remember(controller.letters, controller.nowMs) {
+            LetterStatisticsCalculator.compute(controller.letters, controller.nowMs)
+        }
+        Box(modifier = Modifier.fillMaxSize()) {
+            // Procedural lamp/desk/season stage (pure Compose Canvas).
+            DeskScene(
+                season = season,
+                lampColor = lampColor,
+                brightness = settings.lampBrightness,
+                reduceMotion = settings.reduceMotion,
+                modifier = Modifier.fillMaxSize(),
+            )
+            // Exact foreground tree used inside the MainPlanarWindow panel.
+            DeskForegroundContent(
+                controller = controller,
+                copy = copy,
+                season = season,
+                presentations = presentations,
+                stats = stats,
+                onOpenLetter = { },
+                onLockedDetails = { },
+            )
+            // The production capsule is hosted by the Spatial Augment ornament;
+            // render the same DeskCapsule as a bottom-aligned overlay in the
+            // reserved strip so the store image shows the real action bar.
+            Box(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(bottom = 14.dp),
+            ) {
+                DeskCapsule(
+                    copy = copy,
+                    seasonLabel = if (settings.locale == LocaleTag.ZH_CN) season.labelZh else season.labelEn,
+                    audioEnabled = settings.audioEnabled,
+                    opaque = settings.reduceTransparency,
+                    onWrite = { },
+                    onSettings = { },
+                    onToggleLocale = { },
+                    onCycleSeason = { },
+                    onToggleAudio = { },
+                )
+            }
+        }
+    }
+
+    @Composable
+    private fun ReaderCaptureHost(letter: Letter, locale: LocaleTag) {
+        val copy = LampStrings.forLocale(locale)
+        // Loads the bundled Noto Serif SC asset under Robolectric and falls
+        // back to the system serif exactly like the production reader.
+        val serifFamily = rememberLampSerifFamily()
+        // Opaque warm panel backdrop standing in for the Spatial panel material
+        // background (enableMaterialBackground = true on the reader container).
+        Box(modifier = Modifier.fillMaxSize().background(LampTokens.Paper0)) {
+            ReaderContent(
+                letter = letter,
+                copy = copy,
+                fontSizeSp = LampTokens.ReaderDefaultSizeSp,
+                lineSpacing = 1.8f,
+                reduceTransparency = false,
+                serifFamily = serifFamily,
+                onFontStep = { },
+                onLineStep = { },
+                onExportTxt = { },
+                onExportPng = { },
+                onClose = { },
+                onScrollY = { },
+                initialScrollY = 0,
+            )
+        }
+    }
+
+    @Composable
+    private fun WritingCaptureHost(controller: LampLettersController) {
+        Box(modifier = Modifier.fillMaxSize().background(LampTokens.Paper0)) {
+            WritingDeskContent(
+                controller = controller,
+                feedback = null,
+                onClose = { },
+                // Scroll the bounded form to the future-letter date picker.
+                initialScrollY = 100_000,
+            )
+        }
+    }
+
+    companion object {
+        // Panel default sizes from Main.kt / AndroidManifest metadata, at xhdpi
+        // (density 2.0 -> e.g. 1120x680dp renders 2240x1360 px).
+        private const val DESK_QUALIFIERS = "w1120dp-h680dp-xhdpi"
+        private const val READER_QUALIFIERS = "w880dp-h1180dp-xhdpi"
+        private const val WRITING_QUALIFIERS = "w1120dp-h780dp-xhdpi"
+    }
+}

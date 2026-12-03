@@ -1,0 +1,111 @@
+package io.github.boulea7.lampletters.screenshot
+
+import io.github.boulea7.lampletters.core.codec.CoreJson
+import io.github.boulea7.lampletters.core.model.LocaleTag
+import io.github.boulea7.lampletters.core.model.Letter
+import io.github.boulea7.lampletters.core.model.Season
+import io.github.boulea7.lampletters.core.time.LocalDates
+import io.github.boulea7.lampletters.state.LampLettersController
+import java.io.File
+import java.time.LocalDate
+import java.time.ZoneId
+
+/**
+ * Sample-state builders for the JVM store screenshots.
+ *
+ * The screenshots render the REAL inner Compose content composables with the
+ * same bundled seed letters the app ships (`app/src/main/assets/letters/
+ * seed_letters.json`, decoded by the production [CoreJson] parser) plus one
+ * sealed future letter whose countdown drives the locked envelope card and the
+ * writing-desk date picker. The controller is never bootstrapped (no Android
+ * Context / store), so persistence tasks are safe no-ops; the in-memory state
+ * is seeded through the controller's public commit API plus reflection for
+ * the read-only collection/ready flags that production fills during bootstrap.
+ */
+object StoreScreenFixtures {
+
+    /** The three bundled public-domain seed letters (傅雷 / 朱生豪 / 林觉民). */
+    fun bundledSeedLetters(): List<Letter> {
+        val candidates = listOf(
+            File("src/main/assets/letters/seed_letters.json"),
+            File("../app/src/main/assets/letters/seed_letters.json"),
+            File(System.getProperty("user.dir"), "src/main/assets/letters/seed_letters.json"),
+        )
+        val file = candidates.firstOrNull { it.exists() }
+            ?: error("seed_letters.json not found; user.dir=${System.getProperty("user.dir")}")
+        return CoreJson.decodeUserLetters(file.readText(Charsets.UTF_8))
+    }
+
+    /**
+     * Desk controller: three seed classics + one sealed future letter
+     * (unlocks in 3 days, so the first shelf card shows the countdown),
+     * ready=true and the requested locale/season. Reduced motion is enabled
+     * so the procedural lamp breathing transition cannot make the JVM capture
+     * non-deterministic or keep the Compose frame loop busy.
+     */
+    fun deskController(
+        locale: LocaleTag = LocaleTag.ZH_CN,
+        season: Season? = null,
+    ): LampLettersController {
+        val controller = LampLettersController()
+        injectLetters(controller, bundledSeedLetters())
+        setReady(controller, true)
+
+        val zone = ZoneId.systemDefault()
+        val unlockDate = LocalDate.now(zone).plusDays(FUTURE_COUNTDOWN_DAYS)
+        val committed = controller.confirmWritingSeal(
+            title = "给三年后的自己",
+            recipient = "亲爱的我",
+            body = "见字如面。愿你仍在暖色台灯下写信，愿赤子之心不老，" +
+                "愿每一个等待启封的日子都有光。",
+            unlockDate = unlockDate,
+        )
+        check(committed) { "fixture future letter commit failed" }
+
+        controller.setLocale(locale)
+        if (season != null) controller.setSeason(season)
+        controller.setReduceMotion(true)
+        controller.tick()
+        return controller
+    }
+
+    /** Writing-desk controller with a prefilled FUTURE draft and date picker. */
+    fun writingController(locale: LocaleTag = LocaleTag.ZH_CN): LampLettersController {
+        val controller = LampLettersController()
+        controller.setLocale(locale)
+        val zone = ZoneId.systemDefault()
+        val unlockDate = LocalDate.now(zone).plusDays(100)
+        controller.updateDraft { draft ->
+            draft.copy(
+                segment = io.github.boulea7.lampletters.core.model.DraftSegment.FUTURE,
+                title = "写给一百天后的我",
+                recipient = "未来的自己",
+                body = "此刻是灯下的一个安静夜晚。我把这封信封好，" +
+                    "约定一百天后再启封。希望那时的你，已经完成了今天写下的心愿，" +
+                    "也依然记得这盏灯的温度。",
+                unlockAtEpochMs = LocalDates.epochMillis(unlockDate, zone),
+            )
+        }
+        return controller
+    }
+
+    /** The 傅雷 seed letter (longest serif body with the public-domain card). */
+    fun fuleiLetter(): Letter =
+        bundledSeedLetters().first { it.id == "seed-fulei-chizi-1954" }
+
+    private fun injectLetters(controller: LampLettersController, letters: List<Letter>) {
+        val setter = LampLettersController::class.java
+            .getDeclaredMethod("setLetters", List::class.java)
+        setter.isAccessible = true
+        setter.invoke(controller, letters)
+    }
+
+    private fun setReady(controller: LampLettersController, ready: Boolean) {
+        val setter = LampLettersController::class.java
+            .getDeclaredMethod("setReady", java.lang.Boolean.TYPE)
+        setter.isAccessible = true
+        setter.invoke(controller, ready)
+    }
+
+    const val FUTURE_COUNTDOWN_DAYS = 3L
+}

@@ -31,6 +31,7 @@ import io.github.boulea7.lampletters.core.rules.LetterIssue
 import io.github.boulea7.lampletters.core.rules.RhythmConstants
 import io.github.boulea7.lampletters.core.time.LocalDates
 import io.github.boulea7.lampletters.i18n.LampCopy
+import io.github.boulea7.lampletters.spatial.LampFeedback
 import io.github.boulea7.lampletters.spatial.rememberLampFeedback
 import io.github.boulea7.lampletters.state.LampLettersController
 import io.github.boulea7.lampletters.tokens.LampTokens
@@ -51,11 +52,58 @@ import java.time.ZoneId
 @Composable
 fun WritingWindowScreen(rootModifier: Modifier = Modifier) {
     val controller = LampLettersController.shared
-    val copy = controller.copy
-    val settings = controller.settings
     val feedback = rememberLampFeedback(controller)
     val navigator = LocalSpatialNavigator.current
 
+    fun closeWindow() {
+        feedback.close()
+        runCatching {
+            navigator.closeWindowContainer(LampLettersController.WRITING_WINDOW_ID, LampLettersController.WRITING_WINDOW_ID)
+        }
+    }
+
+    // Controller B/Y / system Back: dismiss the seal confirmation first, then
+    // close the writing window (SPEC §5 natural back path for the secondary
+    // container). The Activity-level route also knows the lifted dialog state.
+    BackHandler {
+        if (controller.writingSealConfirm) {
+            controller.dismissWritingSealConfirm()
+        } else {
+            closeWindow()
+        }
+    }
+
+    WritingDeskContent(
+        controller = controller,
+        feedback = feedback,
+        onClose = ::closeWindow,
+        modifier = rootModifier,
+    )
+}
+
+/**
+ * The writing desk's real content: header, ordinary/future segment switch,
+ * title/recipient/body fields, the future-letter day-granularity date picker
+ * and the submit/close row, plus the seal confirmation dialog.
+ *
+ * It contains no Spatial panel/scene APIs itself (the navigator and the
+ * PICO haptic/audio feedback are injected), so the JVM Roborazzi screenshot
+ * tests render this exact tree with a seeded future draft. [feedback] is null
+ * only in the screenshot harness, where the Spatial haptic/audio locals are
+ * unavailable; every call site is guarded.
+ */
+@Composable
+internal fun WritingDeskContent(
+    controller: LampLettersController,
+    feedback: LampFeedback?,
+    onClose: () -> Unit,
+    modifier: Modifier = Modifier,
+    /** Initial scroll offset in px for the bounded form column; the JVM
+     *  screenshot harness scrolls to the future-letter date picker this way. */
+    initialScrollY: Int = 0,
+) {
+    val copy = controller.copy
+    val settings = controller.settings
     val draft = controller.draft
     val zone = remember { ZoneId.systemDefault() }
     val today = remember { LocalDate.now(zone) }
@@ -77,28 +125,10 @@ fun WritingWindowScreen(rootModifier: Modifier = Modifier) {
         if (controller.writingSealConfirm) submitting = false
     }
 
-    fun closeWindow() {
-        feedback.close()
-        runCatching {
-            navigator.closeWindowContainer(LampLettersController.WRITING_WINDOW_ID, LampLettersController.WRITING_WINDOW_ID)
-        }
-    }
-
-    // Controller B/Y / system Back: dismiss the seal confirmation first, then
-    // close the writing window (SPEC §5 natural back path for the secondary
-    // container). The Activity-level route also knows the lifted dialog state.
-    BackHandler {
-        if (controller.writingSealConfirm) {
-            controller.dismissWritingSealConfirm()
-        } else {
-            closeWindow()
-        }
-    }
-
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .then(rootModifier),
+            .then(modifier),
     ) {
         Column(
             modifier = Modifier
@@ -128,7 +158,7 @@ fun WritingWindowScreen(rootModifier: Modifier = Modifier) {
                 )
                 LampGlassButton(
                     text = copy.actionCloseWriting,
-                    onClick = { closeWindow() },
+                    onClick = onClose,
                     leadingIcon = PicoIcons.Outlined.ArrowLeft,
                     iconContentDescription = copy.writingCloseCd,
                 )
@@ -144,7 +174,7 @@ fun WritingWindowScreen(rootModifier: Modifier = Modifier) {
                     selected = draft.segment == DraftSegment.ORDINARY,
                     modifier = Modifier.weight(1f),
                     onClick = {
-                        feedback.select()
+                        feedback?.select()
                         controller.updateDraft { it.copy(segment = DraftSegment.ORDINARY) }
                     },
                 )
@@ -153,7 +183,7 @@ fun WritingWindowScreen(rootModifier: Modifier = Modifier) {
                     selected = draft.segment == DraftSegment.FUTURE,
                     modifier = Modifier.weight(1f),
                     onClick = {
-                        feedback.select()
+                        feedback?.select()
                         controller.updateDraft { d ->
                             d.copy(
                                 segment = DraftSegment.FUTURE,
@@ -170,7 +200,7 @@ fun WritingWindowScreen(rootModifier: Modifier = Modifier) {
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth()
-                    .verticalScroll(rememberScrollState())
+                    .verticalScroll(rememberScrollState(initial = initialScrollY))
                     .padding(end = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
@@ -277,8 +307,8 @@ fun WritingWindowScreen(rootModifier: Modifier = Modifier) {
                             if (submitting) return@LampPrimaryButton
                             submitting = true
                             controller.saveOrdinaryLetter(draft.title, draft.recipient, draft.body)
-                            feedback.saveOrdinary()
-                            closeWindow()
+                            feedback?.saveOrdinary()
+                            onClose()
                         },
                         enabled = validation.isValid && !submitting,
                         modifier = Modifier.weight(1f),
@@ -293,7 +323,7 @@ fun WritingWindowScreen(rootModifier: Modifier = Modifier) {
                 }
                 LampGlassButton(
                     text = copy.actionCloseWriting,
-                    onClick = { closeWindow() },
+                    onClick = onClose,
                     modifier = Modifier.weight(1f),
                 )
             }
@@ -319,8 +349,8 @@ fun WritingWindowScreen(rootModifier: Modifier = Modifier) {
                         unlockDate = unlockDate,
                     )
                     if (committed) {
-                        feedback.sealFuture()
-                        closeWindow()
+                        feedback?.sealFuture()
+                        onClose()
                     } else {
                         // Validation failed (e.g. the shared draft was cleared
                         // from the main window); the controller closed the dialog

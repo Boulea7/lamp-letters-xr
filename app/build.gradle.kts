@@ -68,6 +68,14 @@ android {
         compose = true
     }
 
+    testOptions {
+        // Robolectric screenshot tests need the merged manifest/resources and
+        // the real Android asset pipeline on the unit-test classpath.
+        unitTests {
+            isIncludeAndroidResources = true
+        }
+    }
+
     lint {
         abortOnError = false
         checkReleaseBuilds = false
@@ -92,6 +100,65 @@ dependencies {
     // JVM unit tests; these dependencies never reach the debug/release APK.
     testImplementation(libs.junit)
     testImplementation(libs.org.json)
+
+    // JVM Compose screenshot pipeline for the real store screens
+    // (app/src/test/kotlin/.../screenshot/StoreScreenScreenshotTest.kt).
+    // Roborazzi hosts the real Compose content in a Robolectric Activity and
+    // writes PNGs; nothing here is packaged into the APK.
+    testImplementation(libs.roborazzi)
+    testImplementation(libs.roborazzi.compose)
+    testImplementation(libs.robolectric)
+    testImplementation(libs.androidx.test.core)
+}
+
+// Directory the screenshot tests write real-*.png into. The recordStoreScreens
+// task points it at store/screens (committed store assets); plain
+// testDebugUnitTest runs keep the default under app/build/store-screens so the
+// normal unit-test task never mutates tracked store images.
+val storeScreensDir: String =
+    (project.findProperty("storeScreensDir")?.toString()
+        ?: layout.buildDirectory.dir("store-screens").get().asFile.absolutePath)
+
+tasks.withType<Test>().configureEach {
+    // Robolectric's interceptors reflect on JDK internals (FileDescriptor etc.)
+    // when running on JDK 21; open the modules they touch.
+    jvmArgs(
+        "--add-opens=java.base/java.io=ALL-UNNAMED",
+        "--add-opens=java.base/java.lang=ALL-UNNAMED",
+        "--add-opens=java.base/java.util=ALL-UNNAMED",
+    )
+    // Roborazzi only rasterizes when the task type is Record/Verify; without
+    // the Roborazzi Gradle plugin these properties are not set and
+    // captureRoboImage() silently no-ops. The screenshot tests always capture
+    // (their assertions fail if no PNG is produced).
+    systemProperty("roborazzi.test.record", "true")
+    if (name == "testDebugUnitTest") {
+        systemProperty("store.screens.dir", storeScreensDir)
+    }
+}
+
+// Convenience entry point: render only the Roborazzi store-screen tests and
+// write the PNGs straight into store/screens/. Usage:
+//   JAVA_HOME=... ANDROID_HOME=... ./gradlew :app:recordStoreScreens
+tasks.register<Test>("recordStoreScreens") {
+    group = "store"
+    description = "Render the real Compose desk/reader/writing screens on the JVM into store/screens/real-*.png."
+    val unitTest = tasks.named("testDebugUnitTest").get() as Test
+    testClassesDirs = unitTest.testClassesDirs
+    classpath = unitTest.classpath
+    workingDir = project.projectDir
+    useJUnit()
+    filter {
+        includeTestsMatching("io.github.boulea7.lampletters.screenshot.*")
+    }
+    systemProperty("store.screens.dir", rootProject.file("store/screens").absolutePath)
+    jvmArgs("-Xmx2048m", "-Dfile.encoding=UTF-8")
+    testLogging {
+        events(org.gradle.api.tasks.testing.logging.TestLogEvent.PASSED,
+            org.gradle.api.tasks.testing.logging.TestLogEvent.FAILED,
+            org.gradle.api.tasks.testing.logging.TestLogEvent.SKIPPED)
+        showStandardStreams = true
+    }
 }
 
 // Required by PICO Spatial BOM so upstream Compose UI artifacts do not collide with Spatial UI.

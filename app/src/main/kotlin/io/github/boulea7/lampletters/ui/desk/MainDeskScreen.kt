@@ -172,109 +172,22 @@ fun MainDeskScreen(controller: LampLettersController, rootModifier: Modifier = M
             modifier = Modifier.matchParentSize(),
         )
 
-        // 2. Foreground content.
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(LampTokens.WindowPadding),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            DeskHeader(
-                copy = copy,
-                season = season,
-                locale = settings.locale,
-                reduceTransparency = settings.reduceTransparency,
-            )
-
-            Row(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(20.dp),
-            ) {
-                // Letter shelf ------------------------------------------------
-                Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxHeight(),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    Text(
-                        text = copy.letterShelfTitle,
-                        fontSize = LampTokens.TitleSmSize,
-                        fontWeight = LampTokens.StrongWeight,
-                        color = LampTokens.Ink1,
-                    )
-                    if (!controller.ready) {
-                        Box(modifier = Modifier.fillMaxWidth().height(300.dp), contentAlignment = Alignment.Center) {
-                            Text(
-                                text = copy.deskSubtitle,
-                                fontSize = LampTokens.BodySize,
-                                color = LampTokens.Ink3,
-                            )
-                        }
-                    } else if (presentations.isEmpty()) {
-                        EmptyDeskCard(copy = copy, opaque = settings.reduceTransparency)
-                    } else {
-                        LazyRow(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(348.dp),
-                            contentPadding = PaddingValues(horizontal = 4.dp, vertical = 6.dp),
-                            horizontalArrangement = Arrangement.spacedBy(20.dp),
-                        ) {
-                            items(items = presentations, key = { it.letter.id }) { presentation ->
-                                EnvelopeCard(
-                                    presentation = presentation,
-                                    copy = copy,
-                                    reduceMotion = settings.reduceMotion,
-                                    opaqueSurfaces = settings.reduceTransparency,
-                                    onOpen = ::openLetter,
-                                    onLockedDetails = { letter ->
-                                        if (mainModalOpen()) return@EnvelopeCard
-                                        feedback.select()
-                                        controller.openLockedInfo(letter.id)
-                                    },
-                                )
-                            }
-                        }
-                    }
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        Icon(
-                            imageVector = PicoIcons.Outlined.Eye,
-                            contentDescription = null,
-                            tint = LampTokens.Ink3,
-                            modifier = Modifier.size(18.dp),
-                        )
-                        Text(
-                            text = copy.dwellHint,
-                            fontSize = LampTokens.MetaSize,
-                            fontWeight = LampTokens.BodyWeight,
-                            color = LampTokens.Ink2,
-                        )
-                    }
-                }
-
-                // Lamp control rail ------------------------------------------
-                Column(
-                    modifier = Modifier.width(308.dp),
-                    verticalArrangement = Arrangement.spacedBy(16.dp),
-                ) {
-                    LampControlCard(controller = controller, copy = copy)
-                    DeskStatsCard(
-                        stats = stats,
-                        copy = copy,
-                        opaque = settings.reduceTransparency,
-                    )
-                }
-            }
-
-            // Reserve space for the bottom Augment capsule.
-            Spacer(modifier = Modifier.height(92.dp))
-        }
+        // 2. Foreground content (extracted as [DeskForegroundContent] so the
+        //    exact same Compose tree can be rendered by JVM screenshot tests
+        //    without the Spatial-only Augment/Subwindow hosts).
+        DeskForegroundContent(
+            controller = controller,
+            copy = copy,
+            season = season,
+            presentations = presentations,
+            stats = stats,
+            onOpenLetter = ::openLetter,
+            onLockedDetails = { letter ->
+                if (mainModalOpen()) return@DeskForegroundContent
+                feedback.select()
+                controller.openLockedInfo(letter.id)
+            },
+        )
 
         // 3. Bottom action capsule (native Augment ornament).
         Augment(
@@ -446,6 +359,129 @@ fun MainDeskScreen(controller: LampLettersController, rootModifier: Modifier = M
             bottomInset = 118.dp,
             opaque = settings.reduceTransparency,
         )
+    }
+}
+
+/**
+ * The renderable 2D content of the desk window inside the Spatial panel:
+ * header (brand + season chip), the ordered envelope shelf, the lamp control
+ * rail and stats card, and the reserved bottom strip for the action capsule.
+ *
+ * This tree contains no Spatial SDK panel/scene APIs (no `Augment` /
+ * `Subwindow` / navigator / haptic locals), so it is the exact composable
+ * rendered by the JVM Roborazzi screenshot tests with sample state. The real
+ * [MainDeskScreen] hosts it inside the Spatial container and adds the native
+ * Augment capsule and Subwindow/dialog layers around it.
+ */
+@Composable
+internal fun DeskForegroundContent(
+    controller: LampLettersController,
+    copy: LampCopy,
+    season: SeasonTheme,
+    presentations: List<io.github.boulea7.lampletters.core.state.CardPresentation>,
+    stats: io.github.boulea7.lampletters.core.stats.LetterStatistics,
+    onOpenLetter: (Letter) -> Unit,
+    onLockedDetails: (Letter) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val settings = controller.settings
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .padding(LampTokens.WindowPadding),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        DeskHeader(
+            copy = copy,
+            season = season,
+            locale = settings.locale,
+            reduceTransparency = settings.reduceTransparency,
+        )
+
+        Row(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(20.dp),
+        ) {
+            // Letter shelf ------------------------------------------------
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight(),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Text(
+                    text = copy.letterShelfTitle,
+                    fontSize = LampTokens.TitleSmSize,
+                    fontWeight = LampTokens.StrongWeight,
+                    color = LampTokens.Ink1,
+                )
+                if (!controller.ready) {
+                    Box(modifier = Modifier.fillMaxWidth().height(300.dp), contentAlignment = Alignment.Center) {
+                        Text(
+                            text = copy.deskSubtitle,
+                            fontSize = LampTokens.BodySize,
+                            color = LampTokens.Ink3,
+                        )
+                    }
+                } else if (presentations.isEmpty()) {
+                    EmptyDeskCard(copy = copy, opaque = settings.reduceTransparency)
+                } else {
+                    LazyRow(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(348.dp),
+                        contentPadding = PaddingValues(horizontal = 4.dp, vertical = 6.dp),
+                        horizontalArrangement = Arrangement.spacedBy(20.dp),
+                    ) {
+                        items(items = presentations, key = { it.letter.id }) { presentation ->
+                            EnvelopeCard(
+                                presentation = presentation,
+                                copy = copy,
+                                reduceMotion = settings.reduceMotion,
+                                opaqueSurfaces = settings.reduceTransparency,
+                                onOpen = onOpenLetter,
+                                onLockedDetails = onLockedDetails,
+                            )
+                        }
+                    }
+                }
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Icon(
+                        imageVector = PicoIcons.Outlined.Eye,
+                        contentDescription = null,
+                        tint = LampTokens.Ink3,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Text(
+                        text = copy.dwellHint,
+                        fontSize = LampTokens.MetaSize,
+                        fontWeight = LampTokens.BodyWeight,
+                        color = LampTokens.Ink2,
+                    )
+                }
+            }
+
+            // Lamp control rail ------------------------------------------
+            Column(
+                modifier = Modifier.width(308.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                LampControlCard(controller = controller, copy = copy)
+                DeskStatsCard(
+                    stats = stats,
+                    copy = copy,
+                    opaque = settings.reduceTransparency,
+                )
+            }
+        }
+
+        // Reserve space for the bottom Augment capsule.
+        Spacer(modifier = Modifier.height(92.dp))
     }
 }
 
@@ -635,7 +671,7 @@ private fun StatBlock(value: Int, label: String) {
 }
 
 @Composable
-private fun DeskCapsule(
+internal fun DeskCapsule(
     copy: LampCopy,
     seasonLabel: String,
     audioEnabled: Boolean,

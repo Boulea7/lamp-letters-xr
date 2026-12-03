@@ -194,8 +194,14 @@ fun ReaderWindowScreen(bundleLetterId: String?, rootModifier: Modifier = Modifie
     }
 }
 
+/**
+ * The reader window's real content (title/metadata/source card/serif body/
+ * toolbars). Internal so the JVM Roborazzi screenshot tests render the exact
+ * same tree with a seeded letter; [ReaderWindowScreen] adds the Spatial
+ * navigator, Activity result launchers, BackHandler and export wiring.
+ */
 @Composable
-private fun ReaderContent(
+internal fun ReaderContent(
     letter: Letter,
     copy: LampCopy,
     fontSizeSp: Float,

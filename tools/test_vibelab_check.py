@@ -650,17 +650,23 @@ app:
         self.assertEqual(d["app"]["nested"][0], {"id": "A", "form": "planar"})
         self.assertEqual(d["app"]["nested"][1], {"id": "B", "form": "stage"})
 
-    def test_real_starter_manifest_parses(self) -> None:
+    def test_real_app_manifest_parses(self) -> None:
         p = STARTER_ROOT / "vibelab.yaml"
         if not p.is_file():
-            self.skipTest("starter vibelab.yaml not present")
+            self.skipTest("vibelab.yaml not present")
         d = vc.yaml_loads(p.read_text(encoding="utf-8"))
-        self.assertEqual(d["app"]["name"], "Hello Space")
+        self.assertEqual(d["app"]["name"], "灯下回信")
         self.assertEqual(d["app"]["tags"], ["vibelab_server_vibe_app_tag_utility"])
         self.assertEqual(d["build"]["features"], ["controller_support"])
         self.assertTrue(d["app"]["description"].startswith("【PICO Space Program 参赛作品】"))
-        self.assertIn("TODO_REPLACE", d["build"]["ai_model"])
+        self.assertEqual(d["build"]["ai_tool"], "Claude Code")
+        self.assertIn("Claude", d["build"]["ai_model"])
+        self.assertEqual(d["build"]["repo_url"], "https://github.com/Boulea7/lamp-letters-xr")
         self.assertEqual(d["spatial"]["containers"][0]["id"], "MainPlanarWindow")
+        self.assertEqual(
+            [c["id"] for c in d["spatial"]["containers"]],
+            ["MainPlanarWindow", "LetterReaderWindow", "WritingDeskWindow"],
+        )
 
 
 class ElfAndApkTests(unittest.TestCase):

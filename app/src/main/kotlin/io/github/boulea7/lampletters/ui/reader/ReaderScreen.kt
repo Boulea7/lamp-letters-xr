@@ -1,0 +1,473 @@
+package io.github.boulea7.lampletters.ui.reader
+
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.pico.spatial.ui.design.Icon
+import com.pico.spatial.ui.design.Text
+import com.pico.spatial.ui.design.icons.PicoIcons
+import com.pico.spatial.ui.design.icons.filled.Image
+import com.pico.spatial.ui.design.icons.outlined.ArrowLeft
+import com.pico.spatial.ui.design.icons.outlined.Book
+import com.pico.spatial.ui.design.icons.outlined.Download
+import com.pico.spatial.ui.platform.containers.LocalSpatialNavigator
+import io.github.boulea7.lampletters.core.model.Letter
+import io.github.boulea7.lampletters.core.rules.ExportRules
+import io.github.boulea7.lampletters.core.rules.LetterRules
+import io.github.boulea7.lampletters.core.rules.ReadingTypography
+import io.github.boulea7.lampletters.i18n.LampCopy
+import io.github.boulea7.lampletters.spatial.rememberLampFeedback
+import io.github.boulea7.lampletters.state.LampLettersController
+import io.github.boulea7.lampletters.tokens.LampTokens
+import io.github.boulea7.lampletters.tokens.lampGlassSurface
+import io.github.boulea7.lampletters.ui.common.LampGlassButton
+import io.github.boulea7.lampletters.ui.common.LampLocalToast
+import io.github.boulea7.lampletters.ui.common.LampPrimaryButton
+import io.github.boulea7.lampletters.ui.common.rememberLampSerifFamily
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.time.ZoneId
+import kotlin.math.roundToInt
+
+/**
+ * Independent vertical LetterReaderWindow (880x1180dp). Reads the same
+ * [LampLettersController] singleton as the desk; the open letter is
+ * `controller.readingLetterId` (with the Bundle letter id as a fallback for
+ * container recreation). Serif Noto Serif SC body at the adjustable size/line
+ * spacing, remembered scroll, source/PD card, typography + export toolbar.
+ */
+@Composable
+fun ReaderWindowScreen(bundleLetterId: String?, rootModifier: Modifier = Modifier) {
+    val controller = LampLettersController.shared
+    val copy = controller.copy
+    val settings = controller.settings
+    val feedback = rememberLampFeedback(controller)
+    val navigator = LocalSpatialNavigator.current
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val serifFamily = rememberLampSerifFamily()
+
+    val letterId = controller.readingLetterId ?: bundleLetterId
+    val letter: Letter? = letterId?.let { controller.letterById(it) }
+
+    var exportMessage by remember { mutableStateOf<String?>(null) }
+
+    val txtLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("text/plain"),
+    ) { uri: Uri? ->
+        if (uri != null && letter != null) {
+            exportText(
+                context = context,
+                scope = scope,
+                controller = controller,
+                letter = letter,
+                uri = uri,
+                onResult = { ok -> exportMessage = if (ok) copy.toastExportTxtOk else copy.toastExportFailed },
+            )
+        }
+    }
+    val pngLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("image/png"),
+    ) { uri: Uri? ->
+        if (uri != null && letter != null) {
+            exportPng(
+                context = context,
+                scope = scope,
+                controller = controller,
+                letter = letter,
+                uri = uri,
+                onResult = { ok -> exportMessage = if (ok) copy.toastExportPngOk else copy.toastExportFailed },
+            )
+        }
+    }
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .then(rootModifier),
+    ) {
+        if (letter == null) {
+            MissingLetter(copy = copy, onClose = {
+                runCatching { navigator.closeWindowContainer(LampLettersController.READER_WINDOW_ID, LampLettersController.READER_WINDOW_ID) }
+            })
+        } else {
+            ReaderContent(
+                letter = letter,
+                copy = copy,
+                fontSizeSp = ReadingTypography.fontSizeSp(settings),
+                lineSpacing = settings.lineSpacing,
+                reduceTransparency = settings.reduceTransparency,
+                serifFamily = serifFamily,
+                onFontStep = { delta ->
+                    feedback.select()
+                    controller.stepFontSize(delta)
+                },
+                onLineStep = { delta ->
+                    feedback.select()
+                    controller.stepLineSpacing(delta)
+                },
+                onExportTxt = {
+                    feedback.select()
+                    val now = System.currentTimeMillis()
+                    txtLauncher.launch(ExportRules.txtFileName(letter, now, ZoneId.systemDefault()))
+                },
+                onExportPng = {
+                    feedback.select()
+                    val now = System.currentTimeMillis()
+                    pngLauncher.launch(ExportRules.pngFileName(letter, now, ZoneId.systemDefault()))
+                },
+                onClose = {
+                    feedback.close()
+                    runCatching {
+                        navigator.closeWindowContainer(LampLettersController.READER_WINDOW_ID, LampLettersController.READER_WINDOW_ID)
+                    }
+                },
+                onScrollY = { y -> controller.updateScrollY(letter.id, y) },
+                initialScrollY = controller.readingStates[letter.id]?.scrollY ?: 0,
+            )
+        }
+
+        LampLocalToast(
+            message = exportMessage,
+            bottomInset = 28.dp,
+            onDismiss = { exportMessage = null },
+        )
+    }
+}
+
+@Composable
+private fun ReaderContent(
+    letter: Letter,
+    copy: LampCopy,
+    fontSizeSp: Float,
+    lineSpacing: Float,
+    reduceTransparency: Boolean,
+    serifFamily: androidx.compose.ui.text.font.FontFamily,
+    onFontStep: (Int) -> Unit,
+    onLineStep: (Int) -> Unit,
+    onExportTxt: () -> Unit,
+    onExportPng: () -> Unit,
+    onClose: () -> Unit,
+    onScrollY: (Int) -> Unit,
+    initialScrollY: Int,
+) {
+    val scrollState = rememberScrollState(initial = initialScrollY)
+    var pdExpanded by remember(letter.id) { mutableStateOf(false) }
+
+    LaunchedEffect(letter.id) {
+        if (scrollState.value != initialScrollY) {
+            scrollState.scrollTo(initialScrollY)
+        }
+    }
+    LaunchedEffect(scrollState.value) {
+        onScrollY(scrollState.value)
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(16.dp)
+            .lampGlassSurface(
+                shape = RoundedCornerShape(LampTokens.RadiusWindow),
+                fill = LampTokens.GlassWindowStrong,
+                opaque = reduceTransparency,
+                elevation = 12.dp,
+            )
+            .padding(LampTokens.WindowPadding),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        // Top bar: explicit close (no X icon in PICO 6.3.4).
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            LampGlassButton(
+                text = copy.actionCloseReader,
+                onClick = onClose,
+                leadingIcon = PicoIcons.Outlined.ArrowLeft,
+                iconContentDescription = copy.readerCloseCd,
+            )
+            Text(
+                text = copy.readerFontSize(fontSizeSp.roundToInt()) + " · " +
+                    copy.readerLineSpacing(String.format(java.util.Locale.US, "%.1f", lineSpacing)),
+                fontSize = LampTokens.MetaSize,
+                fontWeight = LampTokens.BodyWeight,
+                color = LampTokens.Ink3,
+            )
+        }
+
+        // Title + metadata (serif title for the reading-app feel).
+        Text(
+            text = letter.title,
+            fontFamily = serifFamily,
+            fontSize = (fontSizeSp + 8f).coerceIn(26f, 40f).sp,
+            fontWeight = FontWeight.SemiBold,
+            color = LampTokens.Ink1,
+        )
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            letter.author?.takeIf { it.isNotBlank() }?.let {
+                MetaLine(copy.readerAuthorLabel, it)
+            }
+            letter.recipient?.takeIf { it.isNotBlank() }?.let {
+                MetaLine(copy.readerRecipientLabel, it)
+            }
+            val date = letter.source?.letterDate
+                ?: LocalDatesIso(letter.createdAtEpochMs)
+            MetaLine(copy.readerDateLabel, date)
+        }
+
+        // Source / public-domain card (seed letters only).
+        letter.source?.let { source ->
+            SourceCard(
+                attribution = source.attributionLine,
+                edition = source.edition,
+                pdBasis = source.pdBasis,
+                expanded = pdExpanded,
+                expandLabel = if (pdExpanded) copy.readerPdCollapse else copy.readerPdExpand,
+                onToggle = { pdExpanded = !pdExpanded },
+                reduceTransparency = reduceTransparency,
+            )
+        }
+
+        // Serif body in a bounded scroll container (CE-008).
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .verticalScroll(scrollState)
+                .padding(end = 8.dp),
+            verticalArrangement = Arrangement.spacedBy((fontSizeSp * 0.62f).dp),
+        ) {
+            LetterRules.splitParagraphs(letter.body).forEach { paragraph ->
+                Text(
+                    text = paragraph,
+                    fontFamily = serifFamily,
+                    fontSize = fontSizeSp.sp,
+                    lineHeight = (fontSizeSp * lineSpacing).sp,
+                    fontWeight = FontWeight.Normal,
+                    color = LampTokens.Ink1,
+                )
+            }
+            Spacer(modifier = Modifier.height(24.dp))
+        }
+
+        // Toolbar: typography steps then export/close.
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(LampTokens.GapMin),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            LampGlassButton(text = "A−", onClick = { onFontStep(-1) }, modifier = Modifier.weight(1f), iconContentDescription = copy.readerFontMinusCd)
+            LampGlassButton(text = "A+", onClick = { onFontStep(1) }, modifier = Modifier.weight(1f), iconContentDescription = copy.readerFontPlusCd)
+            LampGlassButton(text = "行距−", onClick = { onLineStep(-1) }, modifier = Modifier.weight(1f), iconContentDescription = copy.readerLineMinusCd)
+            LampGlassButton(text = "行距+", onClick = { onLineStep(1) }, modifier = Modifier.weight(1f), iconContentDescription = copy.readerLinePlusCd)
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(LampTokens.GapMin),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            LampGlassButton(
+                text = copy.actionExportTxt,
+                onClick = onExportTxt,
+                modifier = Modifier.weight(1f),
+                leadingIcon = PicoIcons.Outlined.Download,
+                iconContentDescription = copy.actionExportTxt,
+            )
+            LampGlassButton(
+                text = copy.actionExportPng,
+                onClick = onExportPng,
+                modifier = Modifier.weight(1f),
+                leadingIcon = PicoIcons.Filled.Image,
+                iconContentDescription = copy.actionExportPng,
+            )
+            LampPrimaryButton(
+                text = copy.actionCloseReader,
+                onClick = onClose,
+                modifier = Modifier.weight(1f),
+                leadingIcon = PicoIcons.Outlined.ArrowLeft,
+                iconContentDescription = copy.readerCloseCd,
+            )
+        }
+    }
+}
+
+@Composable
+private fun MetaLine(label: String, value: String) {
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(
+            text = "$label：",
+            fontSize = LampTokens.MetaSize,
+            fontWeight = LampTokens.StrongWeight,
+            color = LampTokens.Ink3,
+        )
+        Text(
+            text = value,
+            fontSize = LampTokens.MetaSize,
+            fontWeight = LampTokens.BodyWeight,
+            color = LampTokens.Ink2,
+        )
+    }
+}
+
+@Composable
+private fun SourceCard(
+    attribution: String,
+    edition: String,
+    pdBasis: String,
+    expanded: Boolean,
+    expandLabel: String,
+    onToggle: () -> Unit,
+    reduceTransparency: Boolean,
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .lampGlassSurface(
+                shape = RoundedCornerShape(LampTokens.RadiusPanel),
+                fill = LampTokens.GlassCard,
+                opaque = reduceTransparency,
+            )
+            .padding(LampTokens.CardPadding),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Icon(
+                imageVector = PicoIcons.Outlined.Book,
+                contentDescription = null,
+                tint = LampTokens.AccentPressed,
+                modifier = Modifier.size(22.dp),
+            )
+            Text(
+                text = attribution,
+                fontSize = LampTokens.BodySize,
+                fontWeight = LampTokens.StrongWeight,
+                color = LampTokens.Ink1,
+                modifier = Modifier.weight(1f),
+            )
+            LampGlassButton(text = expandLabel, onClick = onToggle)
+        }
+        Text(
+            text = edition,
+            fontSize = LampTokens.MetaSize,
+            fontWeight = LampTokens.BodyWeight,
+            color = LampTokens.Ink2,
+        )
+        if (expanded) {
+            Text(
+                text = pdBasis,
+                fontSize = LampTokens.MetaSize,
+                fontWeight = LampTokens.BodyWeight,
+                color = LampTokens.Ink3,
+            )
+        }
+    }
+}
+
+@Composable
+private fun MissingLetter(copy: LampCopy, onClose: () -> Unit) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(32.dp)
+            .lampGlassSurface(
+                shape = RoundedCornerShape(LampTokens.RadiusWindow),
+                fill = LampTokens.GlassWindowStrong,
+            )
+            .padding(LampTokens.WindowPadding),
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text(
+            text = copy.emptyDeskTitle,
+            fontSize = LampTokens.TitleSize,
+            fontWeight = LampTokens.StrongWeight,
+            color = LampTokens.Ink1,
+        )
+        Spacer(modifier = Modifier.height(16.dp))
+        LampPrimaryButton(text = copy.actionCloseReader, onClick = onClose)
+    }
+}
+
+private fun LocalDatesIso(epochMs: Long): String =
+    io.github.boulea7.lampletters.core.time.LocalDates.isoDate(epochMs, ZoneId.systemDefault())
+
+private fun exportText(
+    context: android.content.Context,
+    scope: kotlinx.coroutines.CoroutineScope,
+    controller: LampLettersController,
+    letter: Letter,
+    uri: Uri,
+    onResult: (Boolean) -> Unit,
+) {
+    val now = System.currentTimeMillis()
+    val payload = ExportRules.buildTxt(letter, now, ZoneId.systemDefault())
+    scope.launch {
+        val ok = withContext(Dispatchers.IO) {
+            runCatching {
+                context.contentResolver.openOutputStream(uri)?.use { stream ->
+                    stream.write(payload.toByteArray(Charsets.UTF_8))
+                } ?: error("openOutputStream returned null")
+            }.isSuccess
+        }
+        if (ok) controller.markExported(letter.id)
+        onResult(ok)
+    }
+}
+
+private fun exportPng(
+    context: android.content.Context,
+    scope: kotlinx.coroutines.CoroutineScope,
+    controller: LampLettersController,
+    letter: Letter,
+    uri: Uri,
+    onResult: (Boolean) -> Unit,
+) {
+    val now = System.currentTimeMillis()
+    scope.launch {
+        val bytes = withContext(Dispatchers.IO) {
+            LetterImageExporter.renderPng(context, letter, now)
+        }
+        val ok = bytes != null && withContext(Dispatchers.IO) {
+            runCatching {
+                context.contentResolver.openOutputStream(uri)?.use { stream ->
+                    stream.write(bytes)
+                } ?: error("openOutputStream returned null")
+            }.isSuccess
+        }
+        if (ok) controller.markExported(letter.id)
+        onResult(ok)
+    }
+}

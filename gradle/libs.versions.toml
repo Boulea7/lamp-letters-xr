@@ -5,6 +5,9 @@ coreKtx = "1.13.0"
 spatialBom = "6.3.4"
 annotation = "1.7.0"
 appcompat = "1.6.1"
+# Aligned with the activity 1.10.1 already resolved by the PICO Compose graph;
+# used only for the Storage Access Framework CreateDocument launchers (TXT/PNG export).
+activityCompose = "1.10.1"
 # Pure-JVM unit tests only; never packaged into the APK.
 junit = "4.13.2"
 orgJson = "20240303"
@@ -13,6 +16,7 @@ orgJson = "20240303"
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
 androidx-annotation = { group = "androidx.annotation", name = "annotation", version.ref = "annotation" }
 androidx-appcompat = { group = "androidx.appcompat", name = "appcompat", version.ref = "appcompat" }
+androidx-activity-compose = { group = "androidx.activity", name = "activity-compose", version.ref = "activityCompose" }
 spatial-bom = { group = "com.pico.spatial", name = "bom", version.ref = "spatialBom" }
 spatial-core = { group = "com.pico.spatial.core", name = "core" }
 spatial-foundation = { group = "com.pico.spatial.foundation", name = "foundation" }

@@ -19,21 +19,22 @@ app:
   # `pico-release-cli add` writes the numeric App ID here after creating the
   # cloud draft. Leave null for a fresh fork.
   id: null
-  # TODO(创作者): 你的作品名称，1-50 字符。模板默认名仅用于演示。
-  name: "Hello Space"
-  # TODO(创作者): 一句话简介，1-80 字符；写清“谁 + 什么场景 + 空间独有能力 + 结果”。
-  slogan: "最小高质量 PICO Spatial Compose 起点：主窗口与第二窗口多窗协同。"
+  # 作品名称，1-50 字符。
+  name: "灯下回信"
+  # 一句话简介，1-80 字符；写清“谁 + 什么场景 + 空间独有能力 + 结果”。
+  slogan: "暖色台灯下的空间写信：注视信封一秒启封，写给未来的自己。"
   # 1-1000 字符；Markdown 仅允许 H1-H3、加粗、有序/无序列表、超链接、代码块。
   # 首行按团队既定口径保留 Space Program 参赛前缀；若不参赛请删除首行
   # （该前缀位置在官方赛规 PDF/表单中尚未逐字证实，提交前以当期表单/FAQ 为准）。
   description: |
     【PICO Space Program 参赛作品】
-    VibeLab Starter 是一个可直接 Fork 的最小高质量 PICO Spatial Compose 模板，已对齐 Vibe Lab 云打包规则：JDK 17、Gradle 8.13、AGP 8.13.x、compile/target SDK 35、minSdk 32、仅 arm64-v8a、16 KB 页对齐、PXRC-Package-R1001 三层图标。
-    - 干净的白色液态玻璃界面，默认简体中文，可一键切换 English
-    - 主窗口 + 独立第二窗口 + 右侧 Subwindow，状态实时同步，演示赛事要求的多窗口能力
-    - 60dp 注视/捏合热区、16dp 控件间距、减少透明度开关、手柄返回拦截、触觉与空间音效反馈
-    - 内置改包名脚本与图标/海报生成管线，Fork 后五分钟即可走到提交
-    Fork 后按 README 的五分钟路径填写本文件、替换 store/ 物料并提交你的 Commit。
+    灯下回信（Letters Under the Lamp）是一款安静的空间写信应用：你坐在暖色台灯下的书桌前，注视信封约一秒（或捏合）启封，信纸在独立第二窗口以 Noto Serif SC 衬线排版展开阅读；第三个窗口是写信台，可写普通信存档，或写给未来的自己并约定启封日期，到期前保持封存、只显示倒计时。
+    - 三窗口协同：书桌主窗、竖幅信纸窗、写信台窗共享同一状态控制器，保存与已读实时同步
+    - 注视约 1 秒进度启封，捏合/手柄扳机/显式「启封」按钮/键盘 Enter 四条路径等价，可点区域 ≥60dp
+    - 春夏秋冬四季窗外光影与点缀色，台灯亮度与 2200–4000K 色温渐变可调，白色液态玻璃材质
+    - 内置三封中国已进入公有领域的名人书信短片段（傅雷《傅雷家书》、朱生豪《朱生豪情书》、林觉民《与妻书》），应用内附出处与著作权保护期依据
+    - 信纸字号 18–34sp、行距 1.5–2.2 可调并记忆滚动位置；支持导出 UTF-8 纯文本与衬线排版 PNG（系统 SAF，无需存储权限）
+    - 全离线、无账号、不申请 INTERNET 权限，数据仅存本机；默认简体中文、可切 English；提供减少透明度、降低动态、音效与触觉开关
   # CLI yaml 路线：数组去重后必须恰好 1 个官方预设键（见 docs/VIBELAB_RULES.md §4.4）。
   # 网页表单路线可多选最多 10 个标签（字典大类 + 每个 <=10 字符的自定义标签）。
   tags:
@@ -48,14 +49,13 @@ app:
 version:
   name: "0.1.0"                   # 1-50 字符，用户可见的版本名
   notes: |
-    VibeLab Starter 初始模板：Hello Space 白色液态玻璃主界面；主窗口、独立第二窗口与右侧 Subwindow 多窗协同并共享计数状态；默认简体中文、可切换 English；减少透明度开关持久化；60dp 热区与 16/24dp 间距；PICO Spatial BOM 6.3.4、仅 arm64-v8a、useLegacyPackaging=false 16KB 对齐；tools 提供一键改包名与图标/海报管线。
-    TODO(创作者): 替换为你本次版本的真实更新说明（1-1000 字符）。
+    v0.1.0 实现「灯下回信」完整空间界面：程序化台灯书桌场景与春夏秋冬主题、灯亮度/色温联动；信封卡片注视 1 秒进度启封状态机与捏合/按钮/键盘等价路径；独立信纸阅读窗（Noto Serif SC、18–34sp 字号、1.5–2.2 行距、滚动记忆、出处与公有领域依据卡、TXT/PNG 导出）；写信台（普通信/未来信分段、日期选择、草稿防抖落盘与恢复、封存二次确认、倒计时与到期提示）；设置 Subwindow（语言、减少透明度、字号行距、灯参数、季节、音效/触觉/降低动态、关于与出处、清除数据）；CC0 启封铃声与分级触觉；92 个 JVM 单测全部通过，spatial-lint --strict 0 error 0 warning，vibelab_check 无 FAIL。
   # contact_email: you@example.com   # 可选，合法邮箱，UTF-8 <=155 字节
   # review_notes: "Test path: launch -> tap 打开第二窗口 -> ..."  # 可选，<=1000 字符
 
 build:
-  # TODO(创作者): 改成你自己的 GitHub 仓库 URL（正则见 rules JSON）。
-  repo_url: https://github.com/Boulea7/vibelab-starter
+  # 作品 GitHub 仓库 URL（公开仓库）。
+  repo_url: https://github.com/Boulea7/lamp-letters-xr
   repo_visibility: public          # public | private（私有仓需在 GitHub 配置 PICO Vibe Lab Deploy Key）
   # commit_sha 省略时 pico-release-cli 使用本地 git HEAD；网页表单需手填完整 40 位 SHA：
   #   git rev-parse HEAD
@@ -64,8 +64,8 @@ build:
   # TODO(创作者, 必填且真实, 面向用户展示): 按你实际使用的 AI IDE/创作工具填写。
   # 预设：Claude Code | Codex CLI | Cursor | Trae CLI | GitHub Copilot；网页表单“其他”<=10 字符。
   ai_tool: "Claude Code"
-  # TODO(创作者, 必填且真实, 面向用户展示): 填写你实际使用的主要模型名（可模糊搜索预设或自定义）。
-  ai_model: "TODO_REPLACE_WITH_YOUR_REAL_MODEL"
+  # 实际使用的主要模型名（本工作流由 Claude Opus 5.5 驱动实现）。
+  ai_model: "Claude Opus 5.5"
   # 至少 1 项枚举：body_tracking | hand_tracking | eye_tracking | expression_simulation |
   # avatar | mixed_reality | mixed_reality_capture | controller_support | none（none 不可与其他组合）。
   # 只勾选真机已实现并验证、且有降级路径的能力；模板默认仅声明手柄/标准交互。
@@ -91,7 +91,9 @@ spatial:
   icon_spec: "PXRC-Package-R1001"
   experimental_api: true            # SDK 6.3.4+ 需要 Manifest meta-data pico.spatial.use_experimental_api=1
   containers:
-    - id: "MainPlanarWindow"       # 对应 AndroidManifest 中 LaunchActivity 的 windowcontainer.id
+    - id: "MainPlanarWindow"       # 对应 AndroidManifest 中 LaunchActivity 的 windowcontainer.id（书桌主窗）
       form: "planar"
-    - id: "HelloSpaceCompanion"    # Main.kt 中 LocalSpatialNavigator.openWindowContainer 的第二窗口
+    - id: "LetterReaderWindow"     # Main.kt 中 LocalSpatialNavigator.openWindowContainer 的竖幅信纸窗
+      form: "planar"
+    - id: "WritingDeskWindow"      # 写信台窗
       form: "planar"

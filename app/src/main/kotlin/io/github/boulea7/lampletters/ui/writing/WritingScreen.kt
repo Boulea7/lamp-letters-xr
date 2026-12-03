@@ -1,0 +1,356 @@
+package io.github.boulea7.lampletters.ui.writing
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import com.pico.spatial.ui.design.Text
+import com.pico.spatial.ui.design.TextField
+import com.pico.spatial.ui.design.icons.PicoIcons
+import com.pico.spatial.ui.design.icons.outlined.ArrowLeft
+import com.pico.spatial.ui.platform.containers.LocalSpatialNavigator
+import io.github.boulea7.lampletters.core.model.DraftSegment
+import io.github.boulea7.lampletters.core.rules.LetterRules
+import io.github.boulea7.lampletters.core.rules.RhythmConstants
+import io.github.boulea7.lampletters.core.time.LocalDates
+import io.github.boulea7.lampletters.i18n.LampCopy
+import io.github.boulea7.lampletters.spatial.rememberLampFeedback
+import io.github.boulea7.lampletters.state.LampLettersController
+import io.github.boulea7.lampletters.tokens.LampTokens
+import io.github.boulea7.lampletters.tokens.lampGlassSurface
+import io.github.boulea7.lampletters.ui.common.LampConfirmDialog
+import io.github.boulea7.lampletters.ui.common.LampGlassButton
+import io.github.boulea7.lampletters.ui.common.LampPrimaryButton
+import java.time.LocalDate
+import java.time.ZoneId
+
+/**
+ * Independent WritingDeskWindow (1120x780dp, SPEC §6.5). Binds directly to the
+ * shared controller draft (debounce-persisted to draft.json); ordinary letters
+ * save to the box immediately, future letters open the seal confirmation and
+ * are stored with a local-midnight unlock instant. Closing the window keeps
+ * the draft on disk.
+ */
+@Composable
+fun WritingWindowScreen(rootModifier: Modifier = Modifier) {
+    val controller = LampLettersController.shared
+    val copy = controller.copy
+    val settings = controller.settings
+    val feedback = rememberLampFeedback(controller)
+    val navigator = LocalSpatialNavigator.current
+
+    val draft = controller.draft
+    val zone = remember { ZoneId.systemDefault() }
+    val today = remember { LocalDate.now(zone) }
+    val unlockDate: LocalDate = remember(draft.unlockAtEpochMs) {
+        draft.unlockAtEpochMs?.let { LocalDates.localDate(it, zone) } ?: today.plusDays(RhythmConstants.DEFAULT_FUTURE_DAYS)
+    }
+    val validation = controller.validateWriting(
+        segment = draft.segment,
+        body = draft.body,
+        unlockDate = if (draft.segment == DraftSegment.FUTURE) unlockDate else null,
+    )
+
+    var sealConfirm by remember { mutableStateOf(false) }
+
+    fun closeWindow() {
+        feedback.close()
+        runCatching {
+            navigator.closeWindowContainer(LampLettersController.WRITING_WINDOW_ID, LampLettersController.WRITING_WINDOW_ID)
+        }
+    }
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .then(rootModifier),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(16.dp)
+                .lampGlassSurface(
+                    shape = RoundedCornerShape(LampTokens.RadiusWindow),
+                    fill = LampTokens.GlassWindow,
+                    opaque = settings.reduceTransparency,
+                    elevation = 12.dp,
+                )
+                .padding(LampTokens.WindowPadding),
+            verticalArrangement = Arrangement.spacedBy(LampTokens.GapMin),
+        ) {
+            // Header.
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(LampTokens.GapMin),
+            ) {
+                Text(
+                    text = copy.writingTitle,
+                    fontSize = LampTokens.DisplaySize,
+                    fontWeight = LampTokens.StrongWeight,
+                    color = LampTokens.Ink1,
+                    modifier = Modifier.weight(1f),
+                )
+                LampGlassButton(
+                    text = copy.actionCloseWriting,
+                    onClick = { closeWindow() },
+                    leadingIcon = PicoIcons.Outlined.ArrowLeft,
+                    iconContentDescription = copy.writingCloseCd,
+                )
+            }
+
+            // Segment switch (standard PICO Buttons styled as a segmented control).
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(LampTokens.GapMin),
+            ) {
+                SegmentChoice(
+                    label = copy.segmentOrdinary,
+                    selected = draft.segment == DraftSegment.ORDINARY,
+                    modifier = Modifier.weight(1f),
+                    onClick = {
+                        feedback.select()
+                        controller.updateDraft { it.copy(segment = DraftSegment.ORDINARY) }
+                    },
+                )
+                SegmentChoice(
+                    label = copy.segmentFuture,
+                    selected = draft.segment == DraftSegment.FUTURE,
+                    modifier = Modifier.weight(1f),
+                    onClick = {
+                        feedback.select()
+                        controller.updateDraft { d ->
+                            d.copy(
+                                segment = DraftSegment.FUTURE,
+                                unlockAtEpochMs = d.unlockAtEpochMs
+                                    ?: LocalDates.defaultUnlockEpochMs(System.currentTimeMillis(), zone),
+                            )
+                        }
+                    },
+                )
+            }
+
+            // Scrollable form (bounded).
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .padding(end = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                FieldLabel(copy.fieldTitle)
+                TextField(
+                    value = draft.title,
+                    onValueChange = { value -> controller.updateDraft { it.copy(title = value) } },
+                    modifier = Modifier.fillMaxWidth(),
+                    placeholder = {
+                        Text(
+                            text = copy.fieldTitlePlaceholder,
+                            fontSize = LampTokens.BodySize,
+                            color = LampTokens.Ink4,
+                        )
+                    },
+                    singleLine = true,
+                )
+
+                FieldLabel(copy.fieldRecipient)
+                TextField(
+                    value = draft.recipient,
+                    onValueChange = { value -> controller.updateDraft { it.copy(recipient = value) } },
+                    modifier = Modifier.fillMaxWidth(),
+                    placeholder = {
+                        Text(
+                            text = copy.fieldRecipientPlaceholder,
+                            fontSize = LampTokens.BodySize,
+                            color = LampTokens.Ink4,
+                        )
+                    },
+                    singleLine = true,
+                )
+
+                FieldLabel(copy.fieldBody)
+                TextField(
+                    value = draft.body,
+                    onValueChange = { value -> controller.updateDraft { it.copy(body = value) } },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = LampTokens.TextareaMinHeight),
+                    placeholder = {
+                        Text(
+                            text = copy.fieldBodyPlaceholder,
+                            fontSize = LampTokens.BodySize,
+                            color = LampTokens.Ink4,
+                        )
+                    },
+                    singleLine = false,
+                )
+                Text(
+                    text = copy.draftAutosaved,
+                    fontSize = LampTokens.MetaSize,
+                    fontWeight = LampTokens.BodyWeight,
+                    color = LampTokens.Ink3,
+                )
+
+                if (draft.segment == DraftSegment.FUTURE) {
+                    FieldLabel(copy.dateLabel)
+                    DatePickerRow(
+                        date = unlockDate,
+                        today = today,
+                        copy = copy,
+                        onDateChange = { date ->
+                            controller.updateDraft {
+                                it.copy(unlockAtEpochMs = LocalDates.epochMillis(date, zone))
+                            }
+                        },
+                    )
+                    Text(
+                        text = copy.dateMinHint,
+                        fontSize = LampTokens.MetaSize,
+                        fontWeight = LampTokens.BodyWeight,
+                        color = LampTokens.Ink3,
+                    )
+                    if (validation.issues.any { it is io.github.boulea7.lampletters.core.rules.LetterIssue.UnlockDateNotFuture }) {
+                        Text(
+                            text = copy.dateInvalid,
+                            fontSize = LampTokens.MetaSize,
+                            fontWeight = LampTokens.StrongWeight,
+                            color = LampTokens.Danger,
+                        )
+                    }
+                }
+            }
+
+            // Submit row.
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(LampTokens.GapMin),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                if (draft.segment == DraftSegment.ORDINARY) {
+                    LampPrimaryButton(
+                        text = copy.actionSaveOrdinary,
+                        onClick = {
+                            controller.saveOrdinaryLetter(draft.title, draft.recipient, draft.body)
+                            feedback.saveOrdinary()
+                            closeWindow()
+                        },
+                        enabled = validation.isValid,
+                        modifier = Modifier.weight(1f),
+                    )
+                } else {
+                    LampPrimaryButton(
+                        text = copy.actionSealFuture,
+                        onClick = { sealConfirm = true },
+                        enabled = validation.isValid,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+                LampGlassButton(
+                    text = copy.actionCloseWriting,
+                    onClick = { closeWindow() },
+                    modifier = Modifier.weight(1f),
+                )
+            }
+        }
+
+        if (sealConfirm) {
+            val displayTitle = LetterRules.displayTitle(draft.title)
+            val dateText = LocalDates.isoDate(LocalDates.epochMillis(unlockDate, zone), zone)
+            LampConfirmDialog(
+                title = copy.sealConfirmTitle,
+                body = copy.sealConfirmBody(displayTitle, dateText),
+                confirmText = copy.actionConfirmSeal,
+                cancelText = copy.actionCancel,
+                onConfirm = {
+                    controller.sealFutureLetter(draft.title, draft.recipient, draft.body, unlockDate)
+                    feedback.sealFuture()
+                    sealConfirm = false
+                    closeWindow()
+                },
+                onDismiss = { sealConfirm = false },
+            )
+        }
+    }
+}
+
+@Composable
+private fun FieldLabel(text: String) {
+    Text(
+        text = text,
+        fontSize = LampTokens.BodySize,
+        fontWeight = LampTokens.StrongWeight,
+        color = LampTokens.Ink1,
+    )
+}
+
+@Composable
+private fun SegmentChoice(
+    label: String,
+    selected: Boolean,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit,
+) {
+    if (selected) {
+        LampPrimaryButton(text = label, onClick = onClick, modifier = modifier)
+    } else {
+        LampGlassButton(text = label, onClick = onClick, modifier = modifier)
+    }
+}
+
+/**
+ * Day-granularity date picker with explicit previous/next/+1-year controls.
+ * Every control is a standard 60dp PICO button (gaze/pinch/keyboard
+ * equivalent); the rule "minimum tomorrow" is enforced by disabling the
+ * previous step that would land on today or earlier and by validation.
+ */
+@Composable
+private fun DatePickerRow(
+    date: LocalDate,
+    today: LocalDate,
+    copy: LampCopy,
+    onDateChange: (LocalDate) -> Unit,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        LampGlassButton(
+            text = copy.datePrev,
+            onClick = { onDateChange(date.minusDays(1)) },
+            enabled = date.minusDays(1).isAfter(today),
+        )
+        Text(
+            text = date.toString(),
+            fontSize = LampTokens.TitleSmSize,
+            fontWeight = LampTokens.StrongWeight,
+            color = LampTokens.AccentPressed,
+            modifier = Modifier.weight(1f),
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+        )
+        LampGlassButton(
+            text = copy.dateNext,
+            onClick = { onDateChange(date.plusDays(1)) },
+        )
+        LampGlassButton(
+            text = copy.datePlusYear,
+            onClick = { onDateChange(date.plusYears(1)) },
+        )
+    }
+}

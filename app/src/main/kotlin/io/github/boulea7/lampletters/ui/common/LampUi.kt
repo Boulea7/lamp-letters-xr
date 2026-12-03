@@ -1,0 +1,382 @@
+package io.github.boulea7.lampletters.ui.common
+
+import android.graphics.Typeface
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.pico.spatial.ui.design.Button
+import com.pico.spatial.ui.design.ButtonDefaults
+import com.pico.spatial.ui.design.Icon
+import com.pico.spatial.ui.design.Text
+import io.github.boulea7.lampletters.state.LampToast
+import io.github.boulea7.lampletters.tokens.LampTokens
+import io.github.boulea7.lampletters.tokens.lampGlassSurface
+import io.github.boulea7.lampletters.tokens.lampHitTarget
+import kotlinx.coroutines.delay
+
+/** Bundled OFL font asset paths (see ASSET_CREDITS.md). */
+object LampFontPaths {
+    const val SERIF = "fonts/NotoSerifSC.ttf"
+    const val SANS = "fonts/NotoSansSC.ttf"
+}
+
+/** Cached Android [Typeface]s for the Canvas PNG exporter. */
+object LampTypefaces {
+    @Volatile private var serif: Typeface? = null
+    @Volatile private var sans: Typeface? = null
+
+    fun serif(context: android.content.Context): Typeface? = synchronized(this) {
+        serif ?: runCatching { Typeface.createFromAsset(context.applicationContext.assets, LampFontPaths.SERIF) }
+            .getOrNull()?.also { serif = it }
+    }
+
+    fun sans(context: android.content.Context): Typeface? = synchronized(this) {
+        sans ?: runCatching { Typeface.createFromAsset(context.applicationContext.assets, LampFontPaths.SANS) }
+            .getOrNull()?.also { sans = it }
+    }
+}
+
+/** Noto Serif SC for letter bodies; falls back to the system serif if the asset
+ *  cannot be loaded (never crashes composition). */
+@Composable
+fun rememberLampSerifFamily(): FontFamily {
+    val context = LocalContext.current
+    return remember {
+        runCatching { FontFamily(Typeface.createFromAsset(context.assets, LampFontPaths.SERIF)) }
+            .getOrElse { FontFamily.Serif }
+    }
+}
+
+/** Noto Sans SC for UI chrome. */
+@Composable
+fun rememberLampSansFamily(): FontFamily {
+    val context = LocalContext.current
+    return remember {
+        runCatching { FontFamily(Typeface.createFromAsset(context.assets, LampFontPaths.SANS)) }
+            .getOrElse { FontFamily.SansSerif }
+    }
+}
+
+/** Single primary espresso action per screen (warm near-black gradient's top
+ *  stop as a solid fill; milk text). Always carries the 60dp hit target. */
+@Composable
+fun LampPrimaryButton(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    leadingIcon: ImageVector? = null,
+    iconContentDescription: String? = null,
+) {
+    Button(
+        onClick = onClick,
+        enabled = enabled,
+        modifier = modifier.lampHitTarget(),
+        colors = ButtonDefaults.buttonColors(
+            containerColor = LampTokens.PrimaryButtonTop,
+            contentColor = LampTokens.InkOnDark,
+        ),
+        shape = RoundedCornerShape(LampTokens.RadiusControl),
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            if (leadingIcon != null) {
+                Icon(
+                    imageVector = leadingIcon,
+                    contentDescription = iconContentDescription,
+                    tint = LampTokens.InkOnDark,
+                    modifier = Modifier.size(22.dp),
+                )
+            }
+            Text(
+                text = text,
+                fontSize = LampTokens.BodySize,
+                fontWeight = LampTokens.StrongWeight,
+                color = LampTokens.InkOnDark,
+            )
+        }
+    }
+}
+
+/** Secondary glass button with warm ink text; [danger] uses the clay-red fill
+ *  for destructive commits. */
+@Composable
+fun LampGlassButton(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    leadingIcon: ImageVector? = null,
+    iconContentDescription: String? = null,
+    danger: Boolean = false,
+) {
+    val container = if (danger) LampTokens.Danger else LampTokens.GlassChromeStrong
+    val content = if (danger) Color(0xFFFFF8F2) else LampTokens.Ink1
+    Button(
+        onClick = onClick,
+        enabled = enabled,
+        modifier = modifier.lampHitTarget(),
+        colors = ButtonDefaults.buttonColors(containerColor = container, contentColor = content),
+        shape = RoundedCornerShape(LampTokens.RadiusControl),
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            if (leadingIcon != null) {
+                Icon(
+                    imageVector = leadingIcon,
+                    contentDescription = iconContentDescription,
+                    tint = content,
+                    modifier = Modifier.size(22.dp),
+                )
+            }
+            Text(
+                text = text,
+                fontSize = LampTokens.BodySize,
+                fontWeight = LampTokens.StrongWeight,
+                color = content,
+            )
+        }
+    }
+}
+
+/** A labeled settings row: title (and optional subtitle) on the start, a
+ *  trailing control slot. Minimum row height keeps gaze targets comfortable. */
+@Composable
+fun LampSettingRow(
+    title: String,
+    modifier: Modifier = Modifier,
+    subtitle: String? = null,
+    trailing: @Composable () -> Unit,
+) {
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(LampTokens.GapMin),
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = title,
+                fontSize = LampTokens.BodySize,
+                fontWeight = LampTokens.BodyWeight,
+                color = LampTokens.Ink1,
+            )
+            if (subtitle != null) {
+                Text(
+                    text = subtitle,
+                    fontSize = LampTokens.MetaSize,
+                    fontWeight = LampTokens.BodyWeight,
+                    color = LampTokens.Ink3,
+                )
+            }
+        }
+        trailing()
+    }
+}
+
+/** Section heading used inside cards/panels. */
+@Composable
+fun LampSectionLabel(text: String, modifier: Modifier = Modifier) {
+    Text(
+        text = text,
+        modifier = modifier,
+        fontSize = LampTokens.TitleSmSize,
+        fontWeight = LampTokens.StrongWeight,
+        color = LampTokens.Ink1,
+    )
+}
+
+/**
+ * Modal confirmation overlay rendered at a window root. It is a custom glass
+ * dialog (not the SDK AlertDialog) so its layout is fully controlled and it
+ * works identically in all three containers; it always offers Cancel plus an
+ * explicit confirm, and the controller back handler dismisses it.
+ */
+@Composable
+fun LampConfirmDialog(
+    title: String,
+    body: String,
+    confirmText: String,
+    cancelText: String,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit,
+    destructive: Boolean = false,
+) {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color(0x423A3226))
+            .padding(32.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Column(
+            modifier = Modifier
+                .widthIn(max = 560.dp)
+                .lampGlassSurface(
+                    shape = RoundedCornerShape(LampTokens.RadiusWindow),
+                    fill = LampTokens.GlassWindowStrong,
+                    opaque = false,
+                    elevation = 16.dp,
+                )
+                .padding(LampTokens.WindowPadding),
+            verticalArrangement = Arrangement.spacedBy(LampTokens.GapMin),
+        ) {
+            Text(
+                text = title,
+                fontSize = LampTokens.TitleSize,
+                fontWeight = LampTokens.StrongWeight,
+                color = LampTokens.Ink1,
+            )
+            Text(
+                text = body,
+                fontSize = LampTokens.BodySize,
+                fontWeight = LampTokens.BodyWeight,
+                color = LampTokens.Ink2,
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(LampTokens.GapMin, Alignment.End),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                LampGlassButton(text = cancelText, onClick = onDismiss)
+                if (destructive) {
+                    LampGlassButton(text = confirmText, onClick = onConfirm, danger = true)
+                } else {
+                    LampPrimaryButton(text = confirmText, onClick = onConfirm)
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Transient glass toast pill. Observes a controller [LampToast] (id changes
+ * re-trigger the timer) and auto-hides after [AUTO_DISMISS_MS].
+ */
+@Composable
+fun LampToastHost(
+    toast: LampToast?,
+    modifier: Modifier = Modifier,
+    bottomInset: Dp = 120.dp,
+    onConsumed: () -> Unit = {},
+) {
+    var visible by remember { mutableStateOf<LampToast?>(null) }
+    LaunchedEffect(toast?.id) {
+        if (toast != null) {
+            visible = toast
+            delay(AUTO_DISMISS_MS)
+            visible = null
+            onConsumed()
+        }
+    }
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .padding(bottom = bottomInset)
+            .padding(horizontal = 24.dp),
+        contentAlignment = Alignment.BottomCenter,
+    ) {
+        AnimatedVisibility(
+            visible = visible != null,
+            enter = fadeIn(tween(LampTokens.DurBaseMs)),
+            exit = fadeOut(tween(LampTokens.DurBaseMs)),
+        ) {
+            Row(
+                modifier = Modifier
+                    .lampGlassSurface(
+                        shape = RoundedCornerShape(LampTokens.RadiusPill),
+                        fill = LampTokens.GlassChromeStrong,
+                        elevation = 10.dp,
+                    )
+                    .padding(horizontal = 24.dp, vertical = 14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Text(
+                    text = visible?.message.orEmpty(),
+                    fontSize = LampTokens.MetaSize,
+                    fontWeight = LampTokens.StrongWeight,
+                    color = LampTokens.Ink1,
+                )
+            }
+        }
+    }
+}
+
+/** Local one-shot toast for a single window (reader export results). */
+@Composable
+fun LampLocalToast(
+    message: String?,
+    modifier: Modifier = Modifier,
+    bottomInset: Dp = 32.dp,
+    onDismiss: () -> Unit,
+) {
+    LaunchedEffect(message) {
+        if (message != null) {
+            delay(AUTO_DISMISS_MS)
+            onDismiss()
+        }
+    }
+    if (message == null) return
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .padding(bottom = bottomInset)
+            .padding(horizontal = 24.dp),
+        contentAlignment = Alignment.BottomCenter,
+    ) {
+        Row(
+            modifier = Modifier
+                .lampGlassSurface(
+                    shape = RoundedCornerShape(LampTokens.RadiusPill),
+                    fill = LampTokens.GlassChromeStrong,
+                    elevation = 10.dp,
+                )
+                .padding(horizontal = 24.dp, vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Text(
+                text = message,
+                fontSize = LampTokens.MetaSize,
+                fontWeight = LampTokens.StrongWeight,
+                color = LampTokens.Ink1,
+            )
+        }
+    }
+}
+
+private const val AUTO_DISMISS_MS = 3600L

@@ -44,7 +44,28 @@ data class LetterSource(
     val edition: String,
     val attributionLine: String,
     val pdBasis: String,
-)
+    // Optional English / romanized display copy for the EN locale (review F9).
+    // Null for user content and for sources without a translation; the UI falls
+    // back to the Chinese fields. The long legal basis is translated in full for
+    // the bundled public-domain classics.
+    val workEn: String? = null,
+    val attributionLineEn: String? = null,
+    val editionEn: String? = null,
+    val pdBasisEn: String? = null,
+) {
+    fun displayWork(locale: LocaleTag): String =
+        if (locale == LocaleTag.EN_US) workEn?.takeIf { it.isNotBlank() } ?: work else work
+
+    fun displayAttributionLine(locale: LocaleTag): String =
+        if (locale == LocaleTag.EN_US) attributionLineEn?.takeIf { it.isNotBlank() } ?: attributionLine
+        else attributionLine
+
+    fun displayEdition(locale: LocaleTag): String =
+        if (locale == LocaleTag.EN_US) editionEn?.takeIf { it.isNotBlank() } ?: edition else edition
+
+    fun displayPdBasis(locale: LocaleTag): String =
+        if (locale == LocaleTag.EN_US) pdBasisEn?.takeIf { it.isNotBlank() } ?: pdBasis else pdBasis
+}
 
 /**
  * A letter in the lamp-lit desk. [body] is plain text with paragraphs separated
@@ -59,6 +80,12 @@ data class Letter(
     val body: String,
     val author: String? = null,
     val recipient: String? = null,
+    // Optional English / pinyin display fields for the bundled classics (review
+    // F9). User-written letters never carry these and fall back to the original
+    // title/author/recipient (the user's own language).
+    val titleEn: String? = null,
+    val authorEn: String? = null,
+    val recipientEn: String? = null,
     val createdAtEpochMs: Long,
     val unlockAtEpochMs: Long? = null,
     val openedAtEpochMs: Long? = null,
@@ -66,6 +93,16 @@ data class Letter(
     val source: LetterSource? = null,
     val exportedAtEpochMs: Long? = null,
 ) {
+    /** Locale-aware card/reader title; English fields only used in EN locale. */
+    fun displayTitle(locale: LocaleTag): String =
+        if (locale == LocaleTag.EN_US) titleEn?.takeIf { it.isNotBlank() } ?: title else title
+
+    fun displayAuthor(locale: LocaleTag): String? =
+        if (locale == LocaleTag.EN_US) authorEn?.takeIf { it.isNotBlank() } ?: author else author
+
+    fun displayRecipient(locale: LocaleTag): String? =
+        if (locale == LocaleTag.EN_US) recipientEn?.takeIf { it.isNotBlank() } ?: recipient else recipient
+
     /**
      * Derives the current lifecycle status at [nowEpochMs].
      *

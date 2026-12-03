@@ -20,9 +20,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.pico.spatial.ui.design.Text
 import com.pico.spatial.ui.design.TextField
+import com.pico.spatial.ui.design.TextFieldDefaults
 import com.pico.spatial.ui.design.icons.PicoIcons
 import com.pico.spatial.ui.design.icons.outlined.ArrowLeft
 import com.pico.spatial.ui.platform.containers.LocalSpatialNavigator
@@ -195,7 +197,11 @@ internal fun WritingDeskContent(
                 )
             }
 
-            // Scrollable form (bounded).
+            // Scrollable form (bounded): title / recipient / the large body
+            // editor and the autosave note. The future-letter date block is a
+            // FIXED section below the scroll area (review F7) so the store
+            // frame and the real desk always show title, recipient, body and the
+            // date picker together instead of scrolling to the very bottom.
             Column(
                 modifier = Modifier
                     .weight(1f)
@@ -235,21 +241,39 @@ internal fun WritingDeskContent(
                 )
 
                 FieldLabel(copy.fieldBody)
-                TextField(
-                    value = draft.body,
-                    onValueChange = { value -> controller.updateDraft { it.copy(body = value) } },
+                // The PICO TextField's own fill only wraps the text lines (the
+                // min-height modifier did not stretch its gray container), which
+                // left a small input bar over a large empty hole. The glass editor
+                // Box owns the full min-height surface; the TextField itself is
+                // transparent so the paper/glass fill is the editor background.
+                Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .heightIn(min = LampTokens.TextareaMinHeight),
-                    placeholder = {
-                        Text(
-                            text = copy.fieldBodyPlaceholder,
-                            fontSize = LampTokens.BodySize,
-                            color = LampTokens.Ink4,
+                        .heightIn(min = LampTokens.TextareaMinHeight)
+                        .lampGlassSurface(
+                            shape = RoundedCornerShape(LampTokens.RadiusControl),
+                            fill = LampTokens.GlassInput,
                         )
-                    },
-                    singleLine = false,
-                )
+                        .padding(12.dp),
+                ) {
+                    TextField(
+                        value = draft.body,
+                        onValueChange = { value -> controller.updateDraft { it.copy(body = value) } },
+                        modifier = Modifier.fillMaxWidth(),
+                        placeholder = {
+                            Text(
+                                text = copy.fieldBodyPlaceholder,
+                                fontSize = LampTokens.BodySize,
+                                color = LampTokens.Ink4,
+                            )
+                        },
+                        singleLine = false,
+                        colors = TextFieldDefaults.textFieldColors(
+                            backgroundColor = Color.Transparent,
+                            focusedColor = Color.Transparent,
+                        ),
+                    )
+                }
                 if (validation.issues.any { it is LetterIssue.BlankBody }) {
                     Text(
                         text = copy.bodyRequired,
@@ -264,8 +288,11 @@ internal fun WritingDeskContent(
                     fontWeight = LampTokens.BodyWeight,
                     color = LampTokens.Ink3,
                 )
+            }
 
-                if (draft.segment == DraftSegment.FUTURE) {
+            // Fixed future-letter date section (never scrolled away).
+            if (draft.segment == DraftSegment.FUTURE) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     FieldLabel(copy.dateLabel)
                     DatePickerRow(
                         date = unlockDate,

@@ -145,6 +145,7 @@ fun ReaderWindowScreen(bundleLetterId: String?, rootModifier: Modifier = Modifie
             ReaderContent(
                 letter = letter,
                 copy = copy,
+                locale = settings.locale,
                 fontSizeSp = ReadingTypography.fontSizeSp(settings),
                 lineSpacing = settings.lineSpacing,
                 reduceTransparency = settings.reduceTransparency,
@@ -204,6 +205,7 @@ fun ReaderWindowScreen(bundleLetterId: String?, rootModifier: Modifier = Modifie
 internal fun ReaderContent(
     letter: Letter,
     copy: LampCopy,
+    locale: LocaleTag,
     fontSizeSp: Float,
     lineSpacing: Float,
     reduceTransparency: Boolean,
@@ -262,20 +264,21 @@ internal fun ReaderContent(
             )
         }
 
-        // Title + metadata (serif title for the reading-app feel).
+        // Title + metadata (serif title for the reading-app feel). Locale-aware
+        // for the bundled classics' English/pinyin display fields (review F9).
         Text(
-            text = letter.title,
+            text = letter.displayTitle(locale),
             fontFamily = serifFamily,
             fontSize = (fontSizeSp + 8f).coerceIn(26f, 40f).sp,
             fontWeight = FontWeight.SemiBold,
             color = LampTokens.Ink1,
         )
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            letter.author?.takeIf { it.isNotBlank() }?.let {
-                LampMetaLine(copy.readerAuthorLabel, it, copy.metaColon)
+            letter.displayAuthor(locale)?.takeIf { it.isNotBlank() }?.let { author ->
+                LampMetaLine(copy.readerAuthorLabel, author, copy.metaColon)
             }
-            letter.recipient?.takeIf { it.isNotBlank() }?.let {
-                LampMetaLine(copy.readerRecipientLabel, it, copy.metaColon)
+            letter.displayRecipient(locale)?.takeIf { it.isNotBlank() }?.let { recipient ->
+                LampMetaLine(copy.readerRecipientLabel, recipient, copy.metaColon)
             }
             val date = letter.source?.letterDate
                 ?: LocalDatesIso(letter.createdAtEpochMs)
@@ -285,9 +288,9 @@ internal fun ReaderContent(
         // Source / public-domain card (seed letters only).
         letter.source?.let { source ->
             SourceCard(
-                attribution = source.attributionLine,
-                edition = source.edition,
-                pdBasis = source.pdBasis,
+                attribution = source.displayAttributionLine(locale),
+                edition = source.displayEdition(locale),
+                pdBasis = source.displayPdBasis(locale),
                 expanded = pdExpanded,
                 expandLabel = if (pdExpanded) copy.readerPdCollapse else copy.readerPdExpand,
                 onToggle = { pdExpanded = !pdExpanded },
@@ -364,14 +367,17 @@ internal fun ReaderContent(
                 leadingIcon = PicoIcons.Outlined.Download,
                 iconContentDescription = copy.actionExportTxt,
             )
-            LampGlassButton(
+            // The PNG export is the reader's signature shareable action and the
+            // single terracotta primary in this window (review F4/F13); the
+            // duplicate bottom Close is a glass secondary like the top-left one.
+            LampPrimaryButton(
                 text = copy.actionExportPng,
                 onClick = onExportPng,
                 modifier = Modifier.weight(1f),
                 leadingIcon = PicoIcons.Filled.Image,
                 iconContentDescription = copy.actionExportPng,
             )
-            LampPrimaryButton(
+            LampGlassButton(
                 text = copy.actionCloseReader,
                 onClick = onClose,
                 modifier = Modifier.weight(1f),

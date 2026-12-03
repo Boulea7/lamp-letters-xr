@@ -6,6 +6,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -18,10 +19,14 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -29,6 +34,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
@@ -40,7 +46,6 @@ import com.pico.spatial.ui.design.Text
 import com.pico.spatial.ui.design.icons.PicoIcons
 import com.pico.spatial.ui.design.icons.filled.Bulb
 import com.pico.spatial.ui.design.icons.filled.Gear
-import com.pico.spatial.ui.design.icons.filled.Sun
 import com.pico.spatial.ui.design.icons.filled.VolumeLoud
 import com.pico.spatial.ui.design.icons.filled.VolumeNone
 import com.pico.spatial.ui.design.icons.outlined.Edit
@@ -54,6 +59,7 @@ import com.pico.spatial.ui.foundation.window.AugmentContentAlignment
 import com.pico.spatial.ui.platform.ViewPoint
 import com.pico.spatial.ui.platform.containers.LocalSpatialNavigator
 import io.github.boulea7.lampletters.core.model.Letter
+import io.github.boulea7.lampletters.core.model.Season
 import io.github.boulea7.lampletters.core.rules.RhythmConstants
 import io.github.boulea7.lampletters.core.stats.LetterStatisticsCalculator
 import io.github.boulea7.lampletters.i18n.LampCopy
@@ -70,7 +76,9 @@ import io.github.boulea7.lampletters.tokens.lampLightColor
 import io.github.boulea7.lampletters.ui.common.LampConfirmDialog
 import io.github.boulea7.lampletters.ui.common.LampGlassButton
 import io.github.boulea7.lampletters.ui.common.LampPrimaryButton
+import io.github.boulea7.lampletters.ui.common.LampSlider
 import io.github.boulea7.lampletters.ui.common.LampToastHost
+import io.github.boulea7.lampletters.ui.common.SeasonIcon
 import io.github.boulea7.lampletters.ui.settings.LockedLetterPanel
 import io.github.boulea7.lampletters.ui.settings.SettingsPanel
 import kotlinx.coroutines.delay
@@ -189,6 +197,19 @@ fun MainDeskScreen(controller: LampLettersController, rootModifier: Modifier = M
             },
         )
 
+        // 2b. Hero lamp shade + halo drawn ABOVE the envelope cards (review F3):
+        //     the lamp is the product protagonist; its back structure (arms,
+        //     base, light cone) stays in DeskScene behind the glass cards while
+        //     the shade and warm halo are re-drawn here at the raised anchor so
+        //     they are never swallowed by the card row. This Canvas has no
+        //     pointer input and never blocks the cards/buttons beneath.
+        DeskLampFront(
+            lampColor = lampColor,
+            brightness = settings.lampBrightness,
+            reduceMotion = settings.reduceMotion,
+            modifier = Modifier.matchParentSize(),
+        )
+
         // 3. Bottom action capsule (native Augment ornament).
         Augment(
             anchor = NormalizedPoint3D.Bottom,
@@ -200,6 +221,7 @@ fun MainDeskScreen(controller: LampLettersController, rootModifier: Modifier = M
         ) {
             DeskCapsule(
                 copy = copy,
+                season = season.season,
                 seasonLabel = if (settings.locale == io.github.boulea7.lampletters.core.model.LocaleTag.ZH_CN) {
                     season.labelZh
                 } else {
@@ -405,6 +427,7 @@ internal fun DeskForegroundContent(
             horizontalArrangement = Arrangement.spacedBy(20.dp),
         ) {
             // Letter shelf ------------------------------------------------
+            val shelfListState = rememberLazyListState()
             Column(
                 modifier = Modifier
                     .weight(1f)
@@ -422,48 +445,33 @@ internal fun DeskForegroundContent(
                         Text(
                             text = copy.deskSubtitle,
                             fontSize = LampTokens.BodySize,
-                            color = LampTokens.Ink3,
+                            color = LampTokens.Ink2,
                         )
                     }
                 } else if (presentations.isEmpty()) {
                     EmptyDeskCard(copy = copy, opaque = settings.reduceTransparency)
                 } else {
-                    LazyRow(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(348.dp),
-                        contentPadding = PaddingValues(horizontal = 4.dp, vertical = 6.dp),
-                        horizontalArrangement = Arrangement.spacedBy(20.dp),
-                    ) {
-                        items(items = presentations, key = { it.letter.id }) { presentation ->
-                            EnvelopeCard(
-                                presentation = presentation,
-                                copy = copy,
-                                reduceMotion = settings.reduceMotion,
-                                opaqueSurfaces = settings.reduceTransparency,
-                                onOpen = onOpenLetter,
-                                onLockedDetails = onLockedDetails,
-                            )
-                        }
-                    }
-                }
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    Icon(
-                        imageVector = PicoIcons.Outlined.Eye,
-                        contentDescription = null,
-                        tint = LampTokens.Ink3,
-                        modifier = Modifier.size(18.dp),
-                    )
-                    Text(
-                        text = copy.dwellHint,
-                        fontSize = LampTokens.MetaSize,
-                        fontWeight = LampTokens.BodyWeight,
-                        color = LampTokens.Ink2,
+                    EnvelopeShelfRow(
+                        presentations = presentations,
+                        copy = copy,
+                        locale = settings.locale,
+                        reduceMotion = settings.reduceMotion,
+                        opaqueSurfaces = settings.reduceTransparency,
+                        listState = shelfListState,
+                        // The row takes every remaining vertical dp after the
+                        // shelf title and footer, so the 640dp minimum window
+                        // never overflows and collapses the footer (F1 tiers).
+                        modifier = Modifier.weight(1f),
+                        onOpenLetter = onOpenLetter,
+                        onLockedDetails = onLockedDetails,
                     )
                 }
+                ShelfFooterRow(
+                    copy = copy,
+                    presentationCount = presentations.size,
+                    listState = shelfListState,
+                    opaque = settings.reduceTransparency,
+                )
             }
 
             // Lamp control rail ------------------------------------------
@@ -485,6 +493,185 @@ internal fun DeskForegroundContent(
     }
 }
 
+/** Gap between shelf cards. */
+private val SHELF_GAP = 20.dp
+private val SHELF_CONTENT_PADDING_H = 4.dp
+/** Width of the explicit third-card peek guaranteed by the adaptive formula. */
+private val SHELF_PEEK_WIDTH = 64.dp
+/** Width of the right-edge fade that softens the peek into the glass/stage. */
+private val SHELF_FADE_WIDTH = 56.dp
+
+/**
+ * Adaptive envelope shelf (review F1): the old fixed 300dp cards + 20dp gaps
+ * hard-clipped the third card at the LazyRow viewport (a ~20dp sliver at the
+ * 1040dp minimum width, with the clipped card's Open button outside the view).
+ * Card width is derived from the available shelf width so every supported
+ * window size shows TWO complete cards plus a clear ~68dp peek of the next
+ * card; a warm fade overlay at the right edge and the page dots in the footer
+ * communicate that more letters exist. The peek card's CTA is never the only
+ * visible action: the two full cards always carry their own buttons.
+ *
+ * The row height is not fixed either: the caller gives it `Modifier.weight(1f)`
+ * inside the shelf Column, so at the 1040x640 minimum window the title, the
+ * flexible row and the footer all fit without overflow (a fixed 348dp row
+ * pushed the footer past the column edge and the Robolectric render collapsed
+ * its pills to empty bars). Cards fill the row cross axis and their internal
+ * weight spacer absorbs the height difference.
+ */
+@Composable
+private fun EnvelopeShelfRow(
+    presentations: List<io.github.boulea7.lampletters.core.state.CardPresentation>,
+    copy: LampCopy,
+    locale: io.github.boulea7.lampletters.core.model.LocaleTag,
+    reduceMotion: Boolean,
+    opaqueSurfaces: Boolean,
+    listState: LazyListState,
+    modifier: Modifier = Modifier,
+    onOpenLetter: (Letter) -> Unit,
+    onLockedDetails: (Letter) -> Unit,
+) {
+    BoxWithConstraints(
+        modifier = modifier.fillMaxWidth(),
+    ) {
+        // cardWidth = (width - horizontal content padding*2 - two inter-card
+        // gaps - reserved peek) / 2. The third card then exposes a stable
+        // ~SHELF_PEEK_WIDTH + a few dp segment at every width.
+        val cardWidth = (
+            maxWidth -
+                SHELF_CONTENT_PADDING_H * 2 -
+                SHELF_GAP * 2 -
+                SHELF_PEEK_WIDTH
+            ) / 2
+        LazyRow(
+            state = listState,
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(
+                horizontal = SHELF_CONTENT_PADDING_H,
+                vertical = 6.dp,
+            ),
+            horizontalArrangement = Arrangement.spacedBy(SHELF_GAP),
+        ) {
+            items(items = presentations, key = { it.letter.id }) { presentation ->
+                EnvelopeCard(
+                    presentation = presentation,
+                    copy = copy,
+                    locale = locale,
+                    reduceMotion = reduceMotion,
+                    opaqueSurfaces = opaqueSurfaces,
+                    onOpen = onOpenLetter,
+                    onLockedDetails = onLockedDetails,
+                    modifier = Modifier.width(cardWidth),
+                )
+            }
+        }
+        // Right-edge fade: transparent at its left edge -> warm paper at the
+        // viewport edge, so the peeking card dissolves instead of being hard
+        // clipped. The overlay has no pointer input.
+        Box(
+            modifier = Modifier
+                .align(Alignment.CenterEnd)
+                .fillMaxHeight()
+                .width(SHELF_FADE_WIDTH)
+                .background(
+                    Brush.horizontalGradient(
+                        colors = listOf(
+                            Color(0x00FAF8F3),
+                            Color(0x73FAF8F3),
+                            LampTokens.Paper1,
+                        ),
+                    ),
+                ),
+        )
+    }
+}
+
+/**
+ * Shelf footer: the gaze/pinch teaching hint in a warm glass pill (review F6:
+ * bare Ink2 text on the brown desk measured only ~2.2:1) plus page dots that
+ * track the LazyRow position and signal the remaining cards (review F1).
+ */
+@Composable
+private fun ShelfFooterRow(
+    copy: LampCopy,
+    presentationCount: Int,
+    listState: LazyListState,
+    opaque: Boolean,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+        Row(
+            modifier = Modifier
+                .lampGlassSurface(
+                    shape = RoundedCornerShape(LampTokens.RadiusPill),
+                    fill = LampTokens.GlassChromeStrong,
+                    opaque = opaque,
+                )
+                .padding(horizontal = 16.dp, vertical = 7.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Icon(
+                imageVector = PicoIcons.Outlined.Eye,
+                contentDescription = null,
+                tint = LampTokens.Ink2,
+                modifier = Modifier.size(18.dp),
+            )
+            Text(
+                text = copy.dwellHint,
+                fontSize = LampTokens.MetaSize,
+                fontWeight = LampTokens.BodyWeight,
+                color = LampTokens.Ink1,
+            )
+        }
+        if (presentationCount > 1) {
+            ShelfPageDots(count = presentationCount, listState = listState, opaque = opaque)
+        }
+    }
+}
+
+@Composable
+private fun ShelfPageDots(
+    count: Int,
+    listState: LazyListState,
+    opaque: Boolean,
+) {
+    val activeIndex by remember {
+        derivedStateOf { listState.firstVisibleItemIndex.coerceIn(0, (count - 1).coerceAtLeast(0)) }
+    }
+    Row(
+        modifier = Modifier
+            .lampGlassSurface(
+                shape = RoundedCornerShape(LampTokens.RadiusPill),
+                fill = LampTokens.GlassChromeStrong,
+                opaque = opaque,
+            )
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        repeat(count) { index ->
+            val active = index == activeIndex
+            Box(
+                modifier = Modifier
+                    .then(
+                        if (active) {
+                            Modifier
+                                .width(16.dp)
+                                .height(8.dp)
+                        } else {
+                            Modifier.size(8.dp)
+                        },
+                    )
+                    .clip(CircleShape)
+                    .background(if (active) LampTokens.Accent else Color(0x595E5240)),
+            )
+        }
+    }
+}
+
 @Composable
 private fun DeskHeader(
     copy: LampCopy,
@@ -497,20 +684,9 @@ private fun DeskHeader(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        Box(
-            modifier = Modifier
-                .size(52.dp)
-                .clip(RoundedCornerShape(16.dp))
-                .background(LampTokens.PrimaryButtonGradient),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                imageVector = PicoIcons.Filled.Bulb,
-                contentDescription = null,
-                tint = LampTokens.InkOnDark,
-                modifier = Modifier.size(28.dp),
-            )
-        }
+        // Warm illustrated brand tile (same lamp + envelope + 灯 seal motif as
+        // store/icon-1024.jpg) instead of the old near-black bulb tile (F5).
+        LampBrandMark()
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = copy.brandWordmark,
@@ -522,7 +698,9 @@ private fun DeskHeader(
                 text = copy.deskSubtitle,
                 fontSize = LampTokens.MetaSize,
                 fontWeight = LampTokens.BodyWeight,
-                color = LampTokens.Ink3,
+                // F6: Ink3 measured ~4.4-4.5:1 over the seasonal window; Ink2
+                // stays comfortably above 4.5:1 on every season's sky/wall.
+                color = LampTokens.Ink2,
             )
         }
         Row(
@@ -534,9 +712,8 @@ private fun DeskHeader(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Icon(
-                imageVector = PicoIcons.Filled.Sun,
-                contentDescription = null,
+            SeasonIcon(
+                season = season.season,
                 tint = season.Accent,
                 modifier = Modifier.size(22.dp),
             )
@@ -592,12 +769,26 @@ private fun LampControlCard(controller: LampLettersController, copy: LampCopy) {
             range = 2200f..4000f,
             onChange = { controller.setLampColorTempK(it.roundToInt()) },
         )
+        // F9: short endpoint labels with wrapping protection so the two ends
+        // never touch in the 268dp content width of the 308dp rail (and under
+        // larger system font scales / longer locales).
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
-            Text(copy.tempWarmEnd, fontSize = LampTokens.MetaSize, color = LampTokens.Ink3)
-            Text(copy.tempNeutralEnd, fontSize = LampTokens.MetaSize, color = LampTokens.Ink3)
+            Text(
+                text = copy.tempWarmEnd,
+                fontSize = LampTokens.MetaSize,
+                color = LampTokens.Ink2,
+                maxLines = 1,
+            )
+            Text(
+                text = copy.tempNeutralEnd,
+                fontSize = LampTokens.MetaSize,
+                color = LampTokens.Ink2,
+                maxLines = 1,
+                textAlign = androidx.compose.ui.text.style.TextAlign.End,
+            )
         }
     }
 }
@@ -618,13 +809,11 @@ private fun LampSliderRow(
             Text(label, fontSize = LampTokens.MetaSize, fontWeight = LampTokens.BodyWeight, color = LampTokens.Ink2)
             Text(valueText, fontSize = LampTokens.MetaSize, fontWeight = LampTokens.StrongWeight, color = LampTokens.AccentPressed)
         }
-        com.pico.spatial.ui.design.Slider(
+        LampSlider(
             value = value,
             onValueChange = onChange,
-            modifier = Modifier
-                .fillMaxWidth()
-                .lampHitTarget(),
             valueRange = range,
+            modifier = Modifier.fillMaxWidth(),
         )
     }
 }
@@ -673,6 +862,7 @@ private fun StatBlock(value: Int, label: String) {
 @Composable
 internal fun DeskCapsule(
     copy: LampCopy,
+    season: Season,
     seasonLabel: String,
     audioEnabled: Boolean,
     opaque: Boolean,
@@ -694,6 +884,7 @@ internal fun DeskCapsule(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
+        val seasonAccent = SeasonTheme.forSeason(season).Accent
         LampPrimaryButton(
             text = copy.capsuleWrite,
             onClick = onWrite,
@@ -713,8 +904,14 @@ internal fun DeskCapsule(
         LampGlassButton(
             text = seasonLabel,
             onClick = onCycleSeason,
-            leadingIcon = PicoIcons.Filled.Sun,
             iconContentDescription = copy.capsuleSeasonCd,
+            leadingContent = {
+                SeasonIcon(
+                    season = season,
+                    tint = seasonAccent,
+                    modifier = Modifier.size(22.dp),
+                )
+            },
         )
         IconButton(
             onClick = onToggleAudio,

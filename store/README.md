@@ -56,7 +56,9 @@ countdown and a prefilled future draft. The Spatial SDK panel/scene hosts
 rendered; the tests target `DeskScene` + `DeskForegroundContent` +
 `DeskCapsule`, `ReaderContent` and `WritingDeskContent` — the same trees
 inside the panels. Panel sizes come from `Main.kt` / the manifest metadata
-(desk 1120×680dp, reader 880×1180dp, writing 1120×780dp) at xhdpi.
+(desk default 1120×680dp with production minimum 1040×640dp; the two
+`real-desk-w*-h640-zh.png` tiers are regression renders at the minimum height,
+reader 880×1180dp, writing 1120×780dp) at xhdpi.
 
 ```sh
 # 1) Render store/screens/real-*.png (one-time dependency download needs network;
@@ -75,15 +77,17 @@ python3 -I tools/vibelab_check.py --apk app/build/outputs/apk/release/app-releas
 python3 -I -m unittest discover -s tools
 ```
 
-The five rendered screens are:
+The seven rendered screens are:
 
 | File | Size (px) | Screen |
 | --- | --- | --- |
 | `store/screens/real-desk-default-zh.png` | 2240×1360 | Desk, default AUTO season (winter in December), 3 seeds + sealed future card with countdown |
-| `store/screens/real-desk-autumn-zh.png` | 2240×1360 | Desk with the Autumn season theme |
-| `store/screens/real-desk-en.png` | 2240×1360 | Desk in English locale |
+| `store/screens/real-desk-autumn-zh.png` | 2240×1360 | Desk with the Autumn season theme (leaf glyph, clipped foliage) |
+| `store/screens/real-desk-en.png` | 2240×1360 | Desk in English locale (English/pinyin letter fields, localized meta) |
+| `store/screens/real-desk-w1040-h640-zh.png` | 2080×1280 | Desk at the 1040×640dp production minimum: adaptive two-card shelf + peek/fade + footer dots all fit |
+| `store/screens/real-desk-w1120-h640-zh.png` | 2240×1280 | Desk at 1120×640dp (default width, minimum height) |
 | `store/screens/real-reader-zh.png` | 1760×2360 | Opened 傅雷 letter, Noto Serif SC body, source/PD card, toolbars |
-| `store/screens/real-writing-future-zh.png` | 2240×1560 | Writing desk FUTURE segment scrolled to the date picker |
+| `store/screens/real-writing-future-zh.png` | 2240×1560 | Writing desk FUTURE segment at scroll top: title/recipient/glass body editor plus the fixed date picker |
 
 The screenshot dependencies (Roborazzi 1.49.0, Robolectric 4.18.1,
 androidx.test.core) are `testImplementation` only and never reach the APK.

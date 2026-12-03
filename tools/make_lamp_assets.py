@@ -194,12 +194,17 @@ def grad_ellipse_layer(w: int, h: int, top, bottom) -> Image.Image:
 # Brand mark: warm desk lamp lighting a sealed envelope (1024 design space)
 # --------------------------------------------------------------------------- #
 
-def draw_brand_mark(size: int = 1024, supersample: int = 3) -> Image.Image:
+def draw_brand_mark(size: int = 1024, supersample: int = 3, ambient_glow: bool = True) -> Image.Image:
     """Transparent RGBA mark; artwork is authored on the 1024 design grid.
 
     The supersampled canvas always covers the full 1024 grid; the result is
     downscaled to the requested ``size`` so callers can reuse the mark at 600px
     (square poster) or 1024 (icon source / mini desk).
+
+    ``ambient_glow=False`` omits the broad warm halo and light-cone wash so the
+    alpha>=128 bounding box is the solid lamp+envelope silhouette; this is the
+    clean front mark expected by ``tools/make_icon.py``'s card auto-fit (the
+    template commit 3c212da ships the same kind of clean source).
     """
     ss = supersample
     s = 1024 * ss
@@ -212,24 +217,25 @@ def draw_brand_mark(size: int = 1024, supersample: int = 3) -> Image.Image:
     def W(v: float) -> float:
         return max(1.0, v * ss)
 
-    # Soft warm halo around the shade.
-    halo = Image.new("RGBA", (s, s), (0, 0, 0, 0))
-    hd = ImageDraw.Draw(halo)
-    hc = (X(492), X(300))
-    hr = X(300)
-    hd.ellipse((hc[0] - hr, hc[1] - hr, hc[0] + hr, hc[1] + hr), fill=(255, 196, 120, 60))
-    halo = halo.filter(ImageFilter.GaussianBlur(X(60)))
-    img.alpha_composite(halo)
+    if ambient_glow:
+        # Soft warm halo around the shade.
+        halo = Image.new("RGBA", (s, s), (0, 0, 0, 0))
+        hd = ImageDraw.Draw(halo)
+        hc = (X(492), X(300))
+        hr = X(300)
+        hd.ellipse((hc[0] - hr, hc[1] - hr, hc[0] + hr, hc[1] + hr), fill=(255, 196, 120, 60))
+        halo = halo.filter(ImageFilter.GaussianBlur(X(60)))
+        img.alpha_composite(halo)
 
-    # Light cone from shade to envelope.
-    cone = Image.new("RGBA", (s, s), (0, 0, 0, 0))
-    cd = ImageDraw.Draw(cone)
-    cd.polygon([
-        (X(402), X(322)), (X(582), X(322)),
-        (X(706), X(540)), (X(298), X(540)),
-    ], fill=(255, 205, 130, 34))
-    cone = cone.filter(ImageFilter.GaussianBlur(X(10)))
-    img.alpha_composite(cone)
+        # Light cone from shade to envelope.
+        cone = Image.new("RGBA", (s, s), (0, 0, 0, 0))
+        cd = ImageDraw.Draw(cone)
+        cd.polygon([
+            (X(402), X(322)), (X(582), X(322)),
+            (X(706), X(540)), (X(298), X(540)),
+        ], fill=(255, 205, 130, 34))
+        cone = cone.filter(ImageFilter.GaussianBlur(X(10)))
+        img.alpha_composite(cone)
 
     # ---- Envelope (the letter) ----
     env_x0, env_y0, env_x1, env_y1 = X(236), X(500), X(788), X(792)

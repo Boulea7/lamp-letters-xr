@@ -12,11 +12,12 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
@@ -44,6 +45,7 @@ import com.pico.spatial.ui.design.icons.outlined.Check
 import com.pico.spatial.ui.foundation.hover.spatialHoverEffect
 import io.github.boulea7.lampletters.core.model.Letter
 import io.github.boulea7.lampletters.core.model.LetterKind
+import io.github.boulea7.lampletters.core.model.LocaleTag
 import io.github.boulea7.lampletters.core.state.CardPresentation
 import io.github.boulea7.lampletters.core.state.CardVisual
 import io.github.boulea7.lampletters.core.time.LocalDates
@@ -54,6 +56,13 @@ import io.github.boulea7.lampletters.ui.common.LampGlassButton
 import io.github.boulea7.lampletters.ui.common.LampPrimaryButton
 import kotlinx.coroutines.delay
 import java.time.ZoneId
+
+/**
+ * Height of the procedural envelope artwork. Kept compact (96dp) so the card
+ * column — art + title + meta + status + CTA — fits the adaptive shelf row at
+ * the 1040x640 minimum window; the weight spacer still aligns all CTAs.
+ */
+private const val ENVELOPE_ART_HEIGHT_DP = 96
 
 /**
  * One envelope card on the desk shelf.
@@ -71,6 +80,7 @@ import java.time.ZoneId
 fun EnvelopeCard(
     presentation: CardPresentation,
     copy: LampCopy,
+    locale: LocaleTag,
     reduceMotion: Boolean,
     opaqueSurfaces: Boolean,
     onOpen: (Letter) -> Unit,
@@ -141,7 +151,10 @@ fun EnvelopeCard(
 
     Column(
         modifier = modifier
-            .width(CARD_WIDTH_DP.dp)
+            // The shelf row is an adaptive-weight LazyRow; every card fills the
+            // cross axis so card bottoms and CTA baselines align (review F12).
+            // The caller supplies the adaptive width via [modifier].
+            .fillMaxHeight()
             .graphicsLayer { scaleX = scale; scaleY = scale }
             .spatialHoverEffect()
             .hoverable(interactionSource)
@@ -157,8 +170,11 @@ fun EnvelopeCard(
                 opaque = opaqueSurfaces,
                 elevation = 6.dp,
             )
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+            // Compact vertical rhythm so the locked card (two status lines)
+            // still fits the adaptive shelf row at the 1040x640 minimum window
+            // without squeezing its CTA (review F1 verification tier).
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         EnvelopeArt(
             visual = presentation.visual,
@@ -167,11 +183,11 @@ fun EnvelopeCard(
             accent = LampTokens.Accent,
             modifier = Modifier
                 .fillMaxWidth()
-                .height(118.dp),
+                .height(ENVELOPE_ART_HEIGHT_DP.dp),
         )
 
         Text(
-            text = letter.title,
+            text = letter.displayTitle(locale),
             fontSize = LampTokens.TitleSmSize,
             fontWeight = LampTokens.StrongWeight,
             color = LampTokens.Ink1,
@@ -180,7 +196,7 @@ fun EnvelopeCard(
         )
 
         Text(
-            text = cardMeta(letter, copy),
+            text = cardMeta(letter, copy, locale),
             fontSize = LampTokens.MetaSize,
             fontWeight = LampTokens.BodyWeight,
             color = LampTokens.Ink3,
@@ -189,6 +205,10 @@ fun EnvelopeCard(
         )
 
         CardStatusLine(presentation = presentation, copy = copy)
+
+        // Absorb leftover vertical space so the CTA row sits on the same bottom
+        // baseline for locked (two status lines) and open (one status line) cards.
+        Spacer(modifier = Modifier.weight(1f))
 
         if (canOpen) {
             LampPrimaryButton(
@@ -305,13 +325,22 @@ private fun CardStatusLine(presentation: CardPresentation, copy: LampCopy) {
     }
 }
 
-private fun cardMeta(letter: Letter, copy: LampCopy): String {
+/**
+ * One-line card metadata. Author/recipient are locale-aware (review F9): the
+ * bundled classics carry English/pinyin display fields so the EN desk screen
+ * reads e.g. "Fu Lei · To Fu Cong" instead of mixing Chinese names with the
+ * localized "To" prefix. User letters without English fields fall back to their
+ * original (user-language) text.
+ */
+private fun cardMeta(letter: Letter, copy: LampCopy, locale: LocaleTag): String {
     val prefix = copy.cardRecipientPrefix
+    val author = letter.displayAuthor(locale)
+    val recipient = letter.displayRecipient(locale)
     return when {
-        letter.author != null && letter.recipient != null ->
-            "${letter.author} · $prefix ${letter.recipient}"
-        letter.author != null -> letter.author
-        letter.recipient != null -> "$prefix ${letter.recipient}"
+        author != null && recipient != null ->
+            "$author · $prefix $recipient"
+        author != null -> author
+        recipient != null -> "$prefix $recipient"
         else -> LocalDates.isoDate(letter.createdAtEpochMs, ZoneId.systemDefault())
     }
 }
@@ -330,7 +359,7 @@ private fun EnvelopeArt(
     modifier: Modifier = Modifier,
 ) {
     Box(modifier = modifier, contentAlignment = Alignment.Center) {
-        Canvas(modifier = Modifier.fillMaxWidth().height(118.dp)) {
+        Canvas(modifier = Modifier.fillMaxWidth().height(ENVELOPE_ART_HEIGHT_DP.dp)) {
             val w = size.width
             val h = size.height
             val bodyW = w * 0.86f
@@ -478,5 +507,3 @@ private fun EnvelopeArt(
         }
     }
 }
-
-private const val CARD_WIDTH_DP = 300

@@ -53,11 +53,22 @@ object StoreScreenFixtures {
 
         val zone = ZoneId.systemDefault()
         val unlockDate = LocalDate.now(zone).plusDays(FUTURE_COUNTDOWN_DAYS)
+        // The EN store frame simulates an English-locale user who wrote the
+        // future letter in English, so card 1 is fully localized instead of
+        // mixing English chrome with a Chinese title/recipient (review F9).
+        val english = locale == LocaleTag.EN_US
         val committed = controller.confirmWritingSeal(
-            title = "给三年后的自己",
-            recipient = "亲爱的我",
-            body = "见字如面。愿你仍在暖色台灯下写信，愿赤子之心不老，" +
-                "愿每一个等待启封的日子都有光。",
+            title = if (english) "Myself Three Years Later" else "给三年后的自己",
+            recipient = if (english) "Dear Me" else "亲爱的我",
+            body = if (english) {
+                "A quiet night under the warm lamp. I seal this letter now, " +
+                    "to be opened three years from today. I hope the you of " +
+                    "then has kept the childlike heart and still remembers " +
+                    "the warmth of this lamp."
+            } else {
+                "见字如面。愿你仍在暖色台灯下写信，愿赤子之心不老，" +
+                    "愿每一个等待启封的日子都有光。"
+            },
             unlockDate = unlockDate,
         )
         check(committed) { "fixture future letter commit failed" }

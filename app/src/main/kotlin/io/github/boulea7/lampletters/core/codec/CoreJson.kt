@@ -36,6 +36,12 @@ object CoreJson {
         .put("edition", source.edition)
         .put("attributionLine", source.attributionLine)
         .put("pdBasis", source.pdBasis)
+        .also { o ->
+            source.workEn?.let { o.put("workEn", it) }
+            source.attributionLineEn?.let { o.put("attributionLineEn", it) }
+            source.editionEn?.let { o.put("editionEn", it) }
+            source.pdBasisEn?.let { o.put("pdBasisEn", it) }
+        }
 
     fun decodeSource(o: JSONObject): LetterSource = LetterSource(
         work = o.requireString("work"),
@@ -44,6 +50,10 @@ object CoreJson {
         edition = o.requireString("edition"),
         attributionLine = o.requireString("attributionLine"),
         pdBasis = o.requireString("pdBasis"),
+        workEn = o.stringOrNull("workEn"),
+        attributionLineEn = o.stringOrNull("attributionLineEn"),
+        editionEn = o.stringOrNull("editionEn"),
+        pdBasisEn = o.stringOrNull("pdBasisEn"),
     )
 
     fun encodeLetter(letter: Letter): JSONObject {
@@ -55,6 +65,9 @@ object CoreJson {
             .put("createdAtEpochMs", letter.createdAtEpochMs)
         letter.author?.let { o.put("author", it) }
         letter.recipient?.let { o.put("recipient", it) }
+        letter.titleEn?.let { o.put("titleEn", it) }
+        letter.authorEn?.let { o.put("authorEn", it) }
+        letter.recipientEn?.let { o.put("recipientEn", it) }
         letter.unlockAtEpochMs?.let { o.put("unlockAtEpochMs", it) }
         letter.openedAtEpochMs?.let { o.put("openedAtEpochMs", it) }
         letter.season?.let { o.put("season", it.name) }
@@ -70,6 +83,9 @@ object CoreJson {
         body = o.requireString("body"),
         author = o.stringOrNull("author"),
         recipient = o.stringOrNull("recipient"),
+        titleEn = o.stringOrNull("titleEn"),
+        authorEn = o.stringOrNull("authorEn"),
+        recipientEn = o.stringOrNull("recipientEn"),
         createdAtEpochMs = o.optLong("createdAtEpochMs", 0L),
         unlockAtEpochMs = o.longOrNull("unlockAtEpochMs"),
         openedAtEpochMs = o.longOrNull("openedAtEpochMs"),

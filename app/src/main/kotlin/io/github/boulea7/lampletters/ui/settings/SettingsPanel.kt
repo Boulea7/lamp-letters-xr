@@ -19,7 +19,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.pico.spatial.ui.design.Icon
-import com.pico.spatial.ui.design.Slider
 import com.pico.spatial.ui.design.Switch
 import com.pico.spatial.ui.design.Text
 import com.pico.spatial.ui.design.icons.PicoIcons
@@ -41,6 +40,7 @@ import io.github.boulea7.lampletters.tokens.lampHitTarget
 import io.github.boulea7.lampletters.ui.common.LampGlassButton
 import io.github.boulea7.lampletters.ui.common.LampMetaLine
 import io.github.boulea7.lampletters.ui.common.LampPrimaryButton
+import io.github.boulea7.lampletters.ui.common.LampSlider
 import java.time.ZoneId
 import java.util.Locale
 import kotlin.math.roundToInt
@@ -203,8 +203,19 @@ private fun SettingsMainContent(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
-            Text(copy.tempWarmEnd, fontSize = LampTokens.MetaSize, color = LampTokens.Ink3)
-            Text(copy.tempNeutralEnd, fontSize = LampTokens.MetaSize, color = LampTokens.Ink3)
+            Text(
+                copy.tempWarmEnd,
+                fontSize = LampTokens.MetaSize,
+                color = LampTokens.Ink2,
+                maxLines = 1,
+            )
+            Text(
+                copy.tempNeutralEnd,
+                fontSize = LampTokens.MetaSize,
+                color = LampTokens.Ink2,
+                maxLines = 1,
+                textAlign = androidx.compose.ui.text.style.TextAlign.End,
+            )
         }
     }
 
@@ -320,13 +331,11 @@ private fun SliderSection(
                 color = LampTokens.AccentPressed,
             )
         }
-        Slider(
+        LampSlider(
             value = value,
             onValueChange = onValueChange,
-            modifier = Modifier
-                .fillMaxWidth()
-                .lampHitTarget(),
             valueRange = range,
+            modifier = Modifier.fillMaxWidth(),
         )
     }
 }
@@ -436,6 +445,7 @@ private fun AboutContent(
     )
     controller.letters.filter { it.source != null }.forEach { letter ->
         val source = letter.source!!
+        val locale = controller.settings.locale
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -448,19 +458,19 @@ private fun AboutContent(
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             Text(
-                text = source.attributionLine,
+                text = source.displayAttributionLine(locale),
                 fontSize = LampTokens.BodySize,
                 fontWeight = LampTokens.StrongWeight,
                 color = LampTokens.Ink1,
             )
             Text(
-                text = source.edition,
+                text = source.displayEdition(locale),
                 fontSize = LampTokens.MetaSize,
                 fontWeight = LampTokens.BodyWeight,
                 color = LampTokens.Ink2,
             )
             Text(
-                text = source.pdBasis,
+                text = source.displayPdBasis(locale),
                 fontSize = LampTokens.MetaSize,
                 fontWeight = LampTokens.BodyWeight,
                 color = LampTokens.Ink3,

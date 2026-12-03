@@ -6,6 +6,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -37,6 +38,8 @@ import androidx.compose.ui.unit.sp
 import com.pico.spatial.ui.design.Button
 import com.pico.spatial.ui.design.ButtonDefaults
 import com.pico.spatial.ui.design.Icon
+import com.pico.spatial.ui.design.Slider
+import com.pico.spatial.ui.design.SliderDefaults
 import com.pico.spatial.ui.design.Text
 import io.github.boulea7.lampletters.state.LampToast
 import io.github.boulea7.lampletters.tokens.LampTokens
@@ -101,8 +104,13 @@ fun LampMetaLine(
     }
 }
 
-/** Single primary espresso action per screen (warm near-black gradient's top
- *  stop as a solid fill; milk text). Always carries the 60dp hit target. */
+/**
+ * Single primary action per screen in the brand terracotta (review F4: the old
+ * warm-espresso near-black fill clashed with the store icon/brand clay and
+ * introduced large dark blocks). The solid [LampTokens.PrimaryAction] stop
+ * (#A84E2E) with milk text ([LampTokens.InkOnDark]) measures ~5.2:1, satisfying
+ * the 4.5:1 text contrast rule. Always carries the 60dp hit target.
+ */
 @Composable
 fun LampPrimaryButton(
     text: String,
@@ -117,7 +125,7 @@ fun LampPrimaryButton(
         enabled = enabled,
         modifier = modifier.lampHitTarget(),
         colors = ButtonDefaults.buttonColors(
-            containerColor = LampTokens.PrimaryButtonTop,
+            containerColor = LampTokens.PrimaryAction,
             contentColor = LampTokens.InkOnDark,
         ),
         shape = RoundedCornerShape(LampTokens.RadiusControl),
@@ -144,8 +152,15 @@ fun LampPrimaryButton(
     }
 }
 
-/** Secondary glass button with warm ink text; [danger] uses the clay-red fill
- *  for destructive commits. */
+/**
+ * Secondary warm-glass button with warm ink text. Review F10 strengthened the
+ * container from the near-transparent 80% white chrome (which vanished on the
+ * white reader/writing panels) to an opaque warm greige with a 1dp warm
+ * hairline edge, so the control reads as a button on both the brown desk scene
+ * and the near-white panels. [danger] uses the clay-red fill for destructive
+ * commits. [leadingContent] lets callers supply a custom 22dp glyph (e.g. the
+ * per-season Canvas icon) instead of a PICO [ImageVector].
+ */
 @Composable
 fun LampGlassButton(
     text: String,
@@ -155,22 +170,27 @@ fun LampGlassButton(
     leadingIcon: ImageVector? = null,
     iconContentDescription: String? = null,
     danger: Boolean = false,
+    leadingContent: (@Composable () -> Unit)? = null,
 ) {
-    val container = if (danger) LampTokens.Danger else LampTokens.GlassChromeStrong
+    val container = if (danger) LampTokens.Danger else LampTokens.GlassButtonFill
     val content = if (danger) Color(0xFFFFF8F2) else LampTokens.Ink1
+    val shape = RoundedCornerShape(LampTokens.RadiusControl)
     Button(
         onClick = onClick,
         enabled = enabled,
-        modifier = modifier.lampHitTarget(),
+        modifier = modifier
+            .lampHitTarget()
+            .border(width = 1.dp, color = LampTokens.HairlineStrong, shape = shape),
         colors = ButtonDefaults.buttonColors(containerColor = container, contentColor = content),
-        shape = RoundedCornerShape(LampTokens.RadiusControl),
+        shape = shape,
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            if (leadingIcon != null) {
-                Icon(
+            when {
+                leadingContent != null -> leadingContent()
+                leadingIcon != null -> Icon(
                     imageVector = leadingIcon,
                     contentDescription = iconContentDescription,
                     tint = content,
@@ -185,6 +205,40 @@ fun LampGlassButton(
             )
         }
     }
+}
+
+/**
+ * The app-wide themed slider (review F2): the PICO SDK default colors rendered
+ * an almost invisible warm-grey groove on white glass and the filled segment
+ * even came out near-white. Here the groove is an opaque warm taupe
+ * ([LampTokens.SliderTrack]) and the filled portion uses the brand terracotta
+ * ramp ([LampTokens.Accent] -> [LampTokens.AccentPressed]); the thumb is milk
+ * paper with the pressed brand shade. The 60dp gaze/pinch hit target is kept.
+ * Used by the desk lamp card and the settings panel so every slider shares the
+ * same contract.
+ */
+@Composable
+fun LampSlider(
+    value: Float,
+    onValueChange: (Float) -> Unit,
+    valueRange: ClosedFloatingPointRange<Float>,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+) {
+    Slider(
+        value = value,
+        onValueChange = onValueChange,
+        modifier = modifier.lampHitTarget(),
+        valueRange = valueRange,
+        enabled = enabled,
+        colors = SliderDefaults.sliderColors(
+            trackColor = LampTokens.SliderTrack,
+            progressColor = LampTokens.Accent,
+            progressHighColor = LampTokens.AccentPressed,
+            thumbColor = LampTokens.Paper2,
+            thumbHighColor = LampTokens.AccentPressed,
+        ),
+    )
 }
 
 /** A labeled settings row: title (and optional subtitle) on the start, a

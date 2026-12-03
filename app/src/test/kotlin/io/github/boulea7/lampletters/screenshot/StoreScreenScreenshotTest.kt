@@ -23,6 +23,7 @@ import io.github.boulea7.lampletters.tokens.lampLightColor
 import io.github.boulea7.lampletters.ui.common.rememberLampSerifFamily
 import io.github.boulea7.lampletters.ui.desk.DeskCapsule
 import io.github.boulea7.lampletters.ui.desk.DeskForegroundContent
+import io.github.boulea7.lampletters.ui.desk.DeskLampFront
 import io.github.boulea7.lampletters.ui.desk.DeskScene
 import io.github.boulea7.lampletters.ui.reader.ReaderContent
 import io.github.boulea7.lampletters.ui.writing.WritingDeskContent
@@ -65,7 +66,7 @@ class StoreScreenScreenshotTest {
     }
 
     @Test
-    @Config(qualifiers = DESK_QUALIFIERS, application = Application::class)
+    @Config(qualifiers = DESK_AUTUMN_QUALIFIERS, application = Application::class)
     fun realDeskOtherSeasonAutumnZh() {
         val controller = StoreScreenFixtures.deskController(LocaleTag.ZH_CN, Season.AUTUMN)
         captureStorePng("real-desk-autumn-zh.png") { DeskCaptureHost(controller) }
@@ -76,6 +77,25 @@ class StoreScreenScreenshotTest {
     fun realDeskEnglishLocale() {
         val controller = StoreScreenFixtures.deskController(LocaleTag.EN_US)
         captureStorePng("real-desk-en.png") { DeskCaptureHost(controller) }
+    }
+
+    // Review F1 verification tiers: the production minimum window is
+    // 1040x640dp (Main.kt windowConstraints); the adaptive shelf must show two
+    // full cards + a peek at both the minimum width and the default width at the
+    // minimum height. These extra renders are committed under store/screens as
+    // regression evidence and are not used by the store detail composites.
+    @Test
+    @Config(qualifiers = DESK_MIN_QUALIFIERS, application = Application::class)
+    fun realDeskMinWidth1040Height640Zh() {
+        val controller = StoreScreenFixtures.deskController(LocaleTag.ZH_CN)
+        captureStorePng("real-desk-w1040-h640-zh.png") { DeskCaptureHost(controller) }
+    }
+
+    @Test
+    @Config(qualifiers = DESK_DEFAULT_WIDTH_MIN_HEIGHT_QUALIFIERS, application = Application::class)
+    fun realDeskWidth1120Height640Zh() {
+        val controller = StoreScreenFixtures.deskController(LocaleTag.ZH_CN)
+        captureStorePng("real-desk-w1120-h640-zh.png") { DeskCaptureHost(controller) }
     }
 
     @Test
@@ -158,6 +178,13 @@ class StoreScreenScreenshotTest {
                 onOpenLetter = { },
                 onLockedDetails = { },
             )
+            // Hero lamp shade/halo layer above the cards (same as production).
+            DeskLampFront(
+                lampColor = lampColor,
+                brightness = settings.lampBrightness,
+                reduceMotion = settings.reduceMotion,
+                modifier = Modifier.fillMaxSize(),
+            )
             // The production capsule is hosted by the Spatial Augment ornament;
             // render the same DeskCapsule as a bottom-aligned overlay in the
             // reserved strip so the store image shows the real action bar.
@@ -168,6 +195,7 @@ class StoreScreenScreenshotTest {
             ) {
                 DeskCapsule(
                     copy = copy,
+                    season = season.season,
                     seasonLabel = if (settings.locale == LocaleTag.ZH_CN) season.labelZh else season.labelEn,
                     audioEnabled = settings.audioEnabled,
                     opaque = settings.reduceTransparency,
@@ -193,6 +221,7 @@ class StoreScreenScreenshotTest {
             ReaderContent(
                 letter = letter,
                 copy = copy,
+                locale = locale,
                 fontSizeSp = LampTokens.ReaderDefaultSizeSp,
                 lineSpacing = 1.8f,
                 reduceTransparency = false,
@@ -215,8 +244,9 @@ class StoreScreenScreenshotTest {
                 controller = controller,
                 feedback = null,
                 onClose = { },
-                // Scroll the bounded form to the future-letter date picker.
-                initialScrollY = 100_000,
+                // Review F7: render the form at its top so title/recipient/body
+                // are visible; the future date block is now a fixed section.
+                initialScrollY = 0,
             )
         }
     }
@@ -225,6 +255,10 @@ class StoreScreenScreenshotTest {
         // Panel default sizes from Main.kt / AndroidManifest metadata, at xhdpi
         // (density 2.0 -> e.g. 1120x680dp renders 2240x1360 px).
         private const val DESK_QUALIFIERS = "w1120dp-h680dp-xhdpi"
+        private const val DESK_AUTUMN_QUALIFIERS = "w1120dp-h680dp-xhdpi"
+        // Production minimum desk window (Main.kt windowConstraints min 1040x640).
+        private const val DESK_MIN_QUALIFIERS = "w1040dp-h640dp-xhdpi"
+        private const val DESK_DEFAULT_WIDTH_MIN_HEIGHT_QUALIFIERS = "w1120dp-h640dp-xhdpi"
         private const val READER_QUALIFIERS = "w880dp-h1180dp-xhdpi"
         private const val WRITING_QUALIFIERS = "w1120dp-h780dp-xhdpi"
     }

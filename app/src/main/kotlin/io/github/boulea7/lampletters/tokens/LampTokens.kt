@@ -80,15 +80,36 @@ object LampTokens {
     val HairlineStrong: Color = Color(0x385E5240) // rgba(94,82,64,.22)
     val Track: Color = Color(0x215E5240)
 
-    // ---- Primary action surface: warm espresso gradient (SPEC §4.1) ---------
-    // The PICO Button container uses the top stop (0xFF2E2920) so the control
-    // keeps a single solid fill; the full gradient is used by drawn surfaces.
+    // ---- Slider chrome (review F2): the SDK default track washed out on white
+    // glass and its filled segment rendered near-white. The unfilled groove is
+    // an opaque warm taupe with enough contrast against the paper card, and the
+    // filled segment uses the brand terracotta ramp (glass/v1 .gk-range--accent).
+    val SliderTrack: Color = Color(0xFFC9B99C) // warm taupe groove (~2.4:1 on paper)
+    val SliderTrackEdge: Color = Color(0x335E5240) // soft warm edge over the groove
+
+    // ---- Secondary glass button surface (review F10): the 80% white chrome
+    // fill vanished on the near-white reader/writing panels. A more opaque warm
+    // greige plus the strong warm hairline keeps the control legible on both the
+    // brown desk scene and the white reading/writing surfaces.
+    val GlassButtonFill: Color = Color(0xFFEDE4D2) // opaque warm greige
+    val GlassButtonFillPressed: Color = Color(0xFFE2D5BC)
+
+    // ---- Espresso ink surfaces (legacy glass/v1 action fill) --------------
+    // Review F4 moved every large action fill to the brand terracotta
+    // (LampPrimaryButton uses AccentPressed with InkOnDark text, ~5.2:1). These
+    // espresso stops remain available for small ink artwork / the lamp silhouette
+    // family; they must not be used as large button blocks anymore.
     val PrimaryButtonTop: Color = Color(0xFF2E2920)
     val PrimaryButtonBottom: Color = Color(0xFF1D1A14)
     val PrimaryButtonGradient: Brush = Brush.verticalGradient(
         0f to PrimaryButtonTop,
         1f to PrimaryButtonBottom,
     )
+
+    // Brand action fill for primary buttons: the darker terracotta stop keeps
+    // milk text at >= 4.5:1 (Accent #C05F3C alone is only ~3.8:1 with milk).
+    val PrimaryAction: Color = AccentPressed // #A84E2E, ~5.2:1 with InkOnDark
+    val PrimaryActionPressed: Color = Color(0xFF93401F)
 
     // ---- Reflective rim + face light (the no-black-border replacement) ------
     val RimLight: Brush = Brush.linearGradient(

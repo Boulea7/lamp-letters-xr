@@ -38,7 +38,7 @@
 - JDK 21（本机验证命令使用 `~/.local/share/mise/installs/java/temurin-21`）；Vibe Lab 云端与 GitHub Actions 使用 JDK 17（Gradle 8.13 兼容）。
 - Android SDK：compileSdk/targetSdk 35、build-tools 35.0.0、platforms;android-35；`ANDROID_HOME` 指向 `~/Library/Android/sdk`。
 - 仅 arm64-v8a；PICO Spatial SDK BOM 6.3.4 来自已缓存的 Gradle 依赖（离线构建）。
-- 生成商店物料需要 Python 3 + Pillow（见 [`store/README.md`](store/README.md)）；运行仓库自带 Python 工具测试仅需标准库。
+- 生成商店物料与运行图标管线测试需要 Python 3 + Pillow（见 [`store/README.md`](store/README.md)）；`vibelab_check` 规则测试仅需标准库，完整 `tools` 测试套件共 61 项（无 Pillow 时 22 项图标管线测试自动跳过）。
 
 ## 构建与测试
 
@@ -56,14 +56,15 @@ ANDROID_HOME=$HOME/Library/Android/sdk \
 # Release 未签名 APK（Vibe Lab 云端签名；产物 app/build/outputs/apk/release/app-release-unsigned.apk）
 ./gradlew assembleRelease
 
-# 仓库自带的 VibeLab 规则/物料工具测试（标准库，39 项）
+# 仓库自带工具测试：VibeLab 规则 39 项 + 单卡图标管线 22 项 = 61 项
+# （图标测试需要 Pillow；CI 先 pip install pyyaml pillow）
 python3 -I -m unittest discover -s tools
 
 # 规则检查（清单/物料/APK 对齐与体积）
 python3 tools/vibelab_check.py --apk app/build/outputs/apk/release/app-release-unsigned.apk
 ```
 
-当前 JVM 单元测试 111 个全部通过（领域规则、状态机、JSON 编解码与原子存储并发、导出文案中英、i18n 文案完整性、提交去重与清除竞态等 106 个纯 JVM 测试，外加 5 个 Roborazzi/Robolectric Compose 截图测试）；Python 工具测试 39 项全部通过；`vibelab_check.py` 无 FAIL。
+当前 JVM 单元测试 113 个全部通过（领域规则、状态机、JSON 编解码与原子存储并发、导出文案中英、i18n 文案完整性、提交去重与清除竞态等 106 个纯 JVM 测试，外加 7 个 Roborazzi/Robolectric Compose 截图测试，含 `w1040dp-h640dp` 与 `w1120dp-h640dp` 两个生产最小窗复拍档）；Python 工具测试 61 项全部通过（VibeLab 规则 39 + 移植自 vibelab-starter `3c212da` 的单卡自动边距图标管线 22）；`tools/make_icon.py --check`（R1001 内切圆 alpha=255、卡片四周边距 PASS ≥12%）与 `vibelab_check.py` 均无 FAIL。
 
 生成品牌图标与商店物料（需要 Pillow）：
 
@@ -81,6 +82,8 @@ ANDROID_HOME=$HOME/Library/Android/sdk \
 # 由品牌源图生成 store/icon-1024.jpg 与包内 R1001 三层图标/SDF
 /tmp/lamp-assets-venv/bin/python tools/make_icon.py \
   --source store/source/icon-source-1024.png --accent '#C05F3C'
+# 只校验不重绘：R1001 内切圆 alpha==255、单卡四周边距（FAIL<8% / WARN 8-12% / PASS≥12%）
+/tmp/lamp-assets-venv/bin/python tools/make_icon.py --check
 ```
 
 `tools/make_poster.py` 默认把 `store/screens/real-*.png`（真实 Compose 内容的
@@ -112,7 +115,7 @@ app/src/main/kotlin/io/github/boulea7/lampletters/
     ├── writing/             # WritingScreen
     └── settings/            # SettingsPanel、LockedLetterPanel
 app/src/main/assets/         # NotoSerifSC OFL 字体、CC0 启封铃声、seed_letters.json
-app/src/test/kotlin/         # 106 个纯 JVM 单元测试 + screenshot/ 下 5 个 Roborazzi 截图测试
+app/src/test/kotlin/         # 106 个纯 JVM 单元测试 + screenshot/ 下 7 个 Roborazzi 截图测试
 tools/                       # vibelab_check、make_icon、make_poster、Python 工具测试、物料字体
 store/                       # 商店图标/海报/详情图与品牌源图
 docs/                        # SPEC.md、LETTER_SOURCES.md、VIBELAB_RULES.md

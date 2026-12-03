@@ -86,6 +86,11 @@ dependencies {
     implementation(libs.spatial.ui.design)
     implementation(libs.spatial.ui.sense)
     implementation(libs.spatial.ui.tracking)
+
+    // Pure Kotlin domain core (io.github.boulea7.lampletters.core) is covered by
+    // JVM unit tests; these dependencies never reach the debug/release APK.
+    testImplementation(libs.junit)
+    testImplementation(libs.org.json)
 }
 
 // Required by PICO Spatial BOM so upstream Compose UI artifacts do not collide with Spatial UI.

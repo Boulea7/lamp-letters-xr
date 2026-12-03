@@ -5,6 +5,9 @@ coreKtx = "1.13.0"
 spatialBom = "6.3.4"
 annotation = "1.7.0"
 appcompat = "1.6.1"
+# Pure-JVM unit tests only; never packaged into the APK.
+junit = "4.13.2"
+orgJson = "20240303"
 
 [libraries]
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
@@ -18,6 +21,10 @@ spatial-ui-foundation = { group = "com.pico.spatial.ui", name = "foundation" }
 spatial-ui-design = { group = "com.pico.spatial.ui", name = "design" }
 spatial-ui-sense = { group = "com.pico.spatial.sense", name = "sense" }
 spatial-ui-tracking = { group = "com.pico.spatial.tracking", name = "tracking" }
+junit = { group = "junit", name = "junit", version.ref = "junit" }
+# Real org.json implementation on the JVM test classpath; the Android runtime
+# provides its own platform org.json for main sources.
+org-json = { group = "org.json", name = "json", version.ref = "orgJson" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }

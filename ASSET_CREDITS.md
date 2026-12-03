@@ -45,15 +45,22 @@ OFL 要求：字体本身不得单独售卖；修改后的衍生字体不得继�
   生成三层图标、SDF 掩码、扁平启动器图标与 `store/icon-1024.jpg`，并通过 R1001
    inscribed-circle alpha==255 校验。
 - 商店宽海报 `store/poster-2560x1440.jpg`、方海报 `store/square-poster-1024.jpg`
-  与详情图 `store/detail-1..3.jpg` 同样由 `tools/make_lamp_assets.py` 绘制
-  （使用 `tools/fonts/NotoSansSC-VF.ttf` 与 `app/src/main/assets/fonts/NotoSerifSC.ttf`
-  排版，均为 SIL OFL 1.1）；画面为与应用一致的原创程序化 UI 示意，非真机截图，
-  上架前建议用真机 2560×1440 截图替换详情图（见 `store/README.md`）。
+  与详情图 `store/detail-1..3.jpg` 由 `tools/make_poster.py` 合成：底图是
+  Roborazzi/Robolectric 在 JVM 上渲染的应用真实 Compose 界面
+  （`store/screens/real-*.png` 共 7 张，由 `:app:recordStoreScreens` 复现；
+  提交 9bc5631 引入、6a6284c 做对比与排版打磨），脚本用 Pillow 加
+  `tools/fonts/NotoSansSC-VF.ttf` 与 `app/src/main/assets/fonts/NotoSerifSC.ttf`
+  （均为 SIL OFL 1.1）排版标题与说明。因此这些成图是真实界面的 JVM 渲染合成，
+  既不是 `tools/make_lamp_assets.py` 的纯 Pillow 程序化 UI 示意，也不是头显截图。
+  `tools/make_lamp_assets.py` 保留纯 Pillow 程序化品牌插画管线：它绘制上一条所述的
+  品牌标志源图 `store/source/icon-source-1024.png`，也可另行绘制同路径的备选
+  海报/详情图。上架前可按 `store/README.md` 用真机 2560×1440 截图经
+  `make_poster.py --screenshot/--desk/--reader/--writing` 替换详情图。
 
 ## 4. 书信内容
 
 内置 3 封离线示例信为中国已进入公有领域的名人书信短片段，逐字文本、版本与
-公有领域依据见 [`docs/LETTER_SOURCES.md`](../docs/LETTER_SOURCES.md) 与
+公有领域依据见 [`docs/LETTER_SOURCES.md`](docs/LETTER_SOURCES.md) 与
 `app/src/main/assets/letters/seed_letters.json` 中每封信的 `source` 字段；
 应用内「设置 → 关于与出处」可查看同样信息。历史人物姓名与书信原文属于作品
 内容本身，不涉及任何在世个人信息。

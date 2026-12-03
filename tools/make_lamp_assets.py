@@ -1,10 +1,13 @@
 #!/usr/bin/env python3
 """Brand store-material generator for 灯下回信 / Letters Under the Lamp.
 
-The committed ``tools/make_poster.py`` renders the inherited Hello Space mock
-unless a real headset screenshot is supplied. This script draws original,
-on-brand marketing artwork with the app's own warm lamp/paper palette and the
-real UI copy (no network, Pillow only):
+The canonical committed store-image pipeline is ``tools/make_poster.py``,
+which composites the JVM-rendered real Compose screens under
+``store/screens/real-*.png`` (and accepts real-headset screenshot overrides).
+This script is the all-procedural alternative: it draws original, on-brand
+marketing artwork with the app's own warm lamp/paper palette and the real UI
+copy (no network, Pillow only), and it also writes the brand mark source
+``store/source/icon-source-1024.png``:
 
   store/source/icon-source-1024.png   transparent 1024 mark (lamp + sealed letter)
   store/poster-2560x1440.jpg          required wide poster

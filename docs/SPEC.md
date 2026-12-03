@@ -68,7 +68,7 @@
 
 ### 4.3 字体与排版（高级阅读应用标准）
 
-- 信纸正文使用素材库 OFL 衬线 **Noto Serif SC**（`pico-asset-library/fonts-icons/fonts/noto-serif-sc/NotoSerifSC[wght].ttf`，SIL OFL 1.1，随附 `OFL.txt`），复制进 `app/src/main/assets/fonts/` 并在 `ASSET_CREDITS.md` 登记来源与许可；UI 铬件使用 PICO Spatial 主题默认无衬线字体（不额外打包 Noto Sans SC，避免 17.8 MB 未使用资产把 release APK 推过 50 MiB 警告线）；`tools/fonts/NotoSansSC-VF.ttf`（SIL OFL 1.1）仅由 `tools/make_icon.py` / `tools/make_poster.py` 生成商店物料时使用。不得单独售卖字体、改名衍生须遵守 OFL 保留字体名条款。
+- 信纸正文使用素材库 OFL 衬线 **Noto Serif SC**（`pico-asset-library/fonts-icons/fonts/noto-serif-sc/NotoSerifSC[wght].ttf`，SIL OFL 1.1，随附 `OFL.txt`），复制进 `app/src/main/assets/fonts/` 并在 `ASSET_CREDITS.md` 登记来源与许可；UI 铬件使用 PICO Spatial 主题默认无衬线字体（不额外打包 Noto Sans SC，避免 17.8 MB 未使用资产把 release APK 推过 50 MiB 警告线）；`tools/fonts/NotoSansSC-VF.ttf`（SIL OFL 1.1）由商店物料脚本 `tools/make_poster.py`（真实 Compose 合成管线，默认字体）与 `tools/make_lamp_assets.py`（纯 Pillow 品牌插画管线）渲染中文标题时使用；`tools/make_icon.py` 只缩放/校验已渲染的品牌源图，不加载字体。不得单独售卖字体、改名衍生须遵守 OFL 保留字体名条款。
 - 字号刻度：UI display 34sp SemiBold、标题 22sp SemiBold、正文 17sp Medium、meta 15sp（不低于 15sp、不用细字重）；**信纸正文默认 22sp，可调 18–34sp；行距默认 1.8，可调 1.5–2.2**；段落间距 ≥ 0.6 倍字号；长文在 bounded 滚动容器内（`verticalScroll` 或 `LazyColumn`），禁止溢出固定列。
 - 中英文混排：中文衬线 + 西文随 Noto Serif SC 自带字形；数字倒计时用等宽感 tabular 数字（字体特性或固定宽度排版）避免跳动。
 
@@ -284,7 +284,7 @@ TXT/PNG 由 SAF 写到用户选择的 URI；应用不持有导出目录权限、
 ### 12.5 上架与参赛物料（后续任务）
 
 - [ ] `vibelab.yaml` 的 name/slogan/description/tags/category/features/ai_tool/ai_model/repo_url 按真实情况填写（`features` 至少 `controller_support`，眼动/手势能力仅在真机验证后申报）；简介首行按团队口径保留 `【PICO Space Program 参赛作品】` 并在提交当期核对表单。
-- [x] `store/` 品牌物料（2026-12-04 重做）：1024×1024 图标与 PXRC 三层 3D 图标/SDF 已由原创台灯+信封品牌源图经 `tools/make_lamp_assets.py` + `tools/make_icon.py --accent '#C05F3C'` 重新生成（R1001 不透明圆校验通过）；2560×1440 宽海报、3 张详情图（书桌/阅读窗/写信封存）与 1024 方海报已替换 Hello Space 占位图；README 已重写为真实玩法与构建说明并新增 `PRIVACY.md`。
+- [x] `store/` 品牌物料（2026-12-04 重做）：1024×1024 图标与 PXRC 三层 3D 图标/SDF 已由原创台灯+信封品牌源图（`tools/make_lamp_assets.py` 纯 Pillow 绘制 `store/source/icon-source-1024.png`）经 `tools/make_icon.py --accent '#C05F3C'` 生成（R1001 不透明圆校验通过）；2560×1440 宽海报、3 张详情图（书桌/阅读窗/写信封存）与 1024 方海报已替换 Hello Space 占位图，且由 `tools/make_poster.py` 把 Roborazzi/Robolectric 在 JVM 渲染的真实 Compose 界面（`store/screens/real-*.png`，提交 9bc5631/6a6284c）合成；README 已重写为真实玩法与构建说明并新增 `PRIVACY.md`。
 - [ ] 上架前收尾：用真机 2560×1440 截图替换/补充 `store/detail-*.jpg` 并逐张目视；提交前本人锁定完整 Commit SHA（`git rev-parse HEAD`，网页表单或 `vibelab.yaml.commit_sha`），截止 2026-12-19。
 
 ## 13. 实现顺序建议（供后续工作流任务拆分）

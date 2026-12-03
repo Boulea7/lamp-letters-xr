@@ -16,7 +16,7 @@
 
 ![写信台：普通信/未来信、日期选择与封存确认](store/detail-3.jpg)
 
-> 上图为 `tools/make_lamp_assets.py` 用 Pillow 绘制的原创品牌物料（台灯+信封标志、真实界面文案与配色），图标与 R1001 三层图标由 `tools/make_icon.py` 从 `store/source/icon-source-1024.png` 生成；上架前建议再用真机 2560×1440 截图替换 `store/detail-*.jpg`（见 [`store/README.md`](store/README.md)）。
+> 上图的宽海报与 `store/detail-1..3.jpg` 由 `tools/make_poster.py` 合成：底图是 Roborazzi/Robolectric 在 JVM 上渲染的应用真实 Compose 界面（`store/screens/real-*.png`，共 7 张，可用 `:app:recordStoreScreens` 复现，流程见 [`store/README.md`](store/README.md)），脚本再用 Pillow 与随仓 OFL 字体排版标题和说明。台灯+信封品牌标志源图 `store/source/icon-source-1024.png` 则由 `tools/make_lamp_assets.py` 用 Pillow 程序化绘制，图标与 R1001 三层图标由 `tools/make_icon.py` 从该源图生成。上架前可按 [`store/README.md`](store/README.md) 的「Real-headset captures」流程，用真机 2560×1440 截图经 `make_poster.py --desk/--reader/--writing` 替换 `store/detail-*.jpg`。
 
 ## 核心体验与操作
 

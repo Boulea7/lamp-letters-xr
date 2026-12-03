@@ -106,3 +106,28 @@ When a PICO Space Pro is available, capture the three windows at 2560×1440
 for the poster/detail-1, or `--desk/--reader/--writing` for all three details.
 The JVM renders above are the committed, reproducible store assets and do not
 require a headset or adb.
+
+## Contrast and glass rules
+
+The composites follow the white liquid-glass rules in
+`/Users/ln/Developer/Personal/pico-design-lab/glass/v1/README.md`: frames use a
+white reflective rim plus a low-alpha clay hairline (never a black or dark-gray
+solid stroke, including the poster frame inner edge), and all copy drawn by the
+scripts meets WCAG AA (>= 4.5:1 for small text).
+
+- The top badge label (`PICO SPATIAL COMPOSE · 空间写信`, 34px semibold) is
+  cream `#FFFDF8`. On the brand clay `#C05F3C` (`LampTokens.Accent`) the pair is
+  only ~4.2:1, so the badge pill uses the deeper brand clay `#A84E2E`
+  (`CLAY_DEEP` / `AccentPressed`, the glass kit's `--accent-strong`), which
+  gives **5.44:1** against `#FFFDF8`. The same fix is applied to the legacy
+  `tools/make_lamp_assets.py` badge (pure white on deep clay, 5.53:1).
+- The 28px regular footer line uses `FOOTER_INK = #5C5446` (~5.2:1 on the
+  sampled warm gradient) instead of `Ink3 #6B6354`, which measured ~4.2:1 at
+  the footer position.
+- The floating caption pill is cream on espresso `#2E2920` (~14:1); English
+  subheadings are `#A84E2E` on warm paper (~5.2:1); feature chips use near-black
+  `#23201A` on white glass (>15:1).
+- The wax-seal `灯` glyph is part of the fixed brand mark shared with the app
+  launcher icon (`store/source/icon-source-1024.png` → `store/icon-1024.jpg`
+  and `app/src/main/res/`); it is logo artwork rather than store copy and is
+  not recolored by the poster contrast pass.

@@ -57,6 +57,8 @@ SHADE_DARK = (46, 41, 32)
 SHADE_LIGHT = (74, 63, 49)
 WARM = (255, 214, 150)
 WHITE = (255, 255, 255)
+# Small footer copy on the warm gradient needs >=4.5:1 (INK3 is ~4.2:1).
+FOOTER_INK = (92, 84, 70)  # #5C5446
 
 
 # --------------------------------------------------------------------------- #
@@ -512,7 +514,8 @@ def make_wide_poster() -> Image.Image:
     f_badge = font(32, 600)
     badge = "PICO SPATIAL COMPOSE · 空间写信"
     bw = text_w(d, badge, f_badge) + 64
-    rounded(d, (lx, 120, lx + bw, 196), 38, fill=CLAY + (255,))
+    # Deep clay pill: WHITE on CLAY is only 4.25:1; CLAY_DEEP gives 5.53:1.
+    rounded(d, (lx, 120, lx + bw, 196), 38, fill=CLAY_DEEP + (255,))
     d.text((lx + 32, 132), badge, font=f_badge, fill=WHITE + (255,))
 
     d.text((lx - 8, 250), "灯下回信", font=font(176, 700), fill=INK + (255,))
@@ -541,7 +544,7 @@ def make_wide_poster() -> Image.Image:
         cx += cw + 24
 
     d.text((lx, 1310), "github.com/Boulea7/lamp-letters-xr   ·   MIT License   ·   PICO Space Pro / Vibe Lab",
-           font=font(28, 400), fill=INK3 + (255,))
+           font=font(28, 400), fill=FOOTER_INK + (255,))
 
     # Right framed mini desk.
     frame = (1290, 210, 2430, 1230)

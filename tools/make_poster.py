@@ -67,6 +67,10 @@ PAPER_TOP = (250, 248, 243)  # Paper1
 PAPER_BOTTOM = (226, 214, 192)  # warm desk-wall gradient end
 WARM_GLOW = (214, 160, 96)
 HAIRLINE = (214, 200, 178)
+# Small footer copy sits directly on the warm gradient; Ink3 (107, 99, 84)
+# measures only ~4.2:1 there, so use a deeper warm gray (~5.2:1 on the
+# sampled gradient bottom) to keep 28px regular text at WCAG AA.
+FOOTER_INK = (92, 84, 70)  # #5C5446
 
 
 # --------------------------------------------------------------------------- #
@@ -344,10 +348,13 @@ def make_wide_poster(desk: Image.Image, font_path: Path | None,
     font_caption = load_font(34, 600, font_path)
 
     left_x = 150
-    # Brand badge.
+    # Brand badge. The 34px semibold cream label is small text: CREAM
+    # #FFFDF8 on CLAY #C05F3C is only ~4.2:1 (below WCAG AA 4.5). The pill
+    # therefore uses the deeper brand clay CLAY_DEEP #A84E2E (the app's
+    # AccentPressed token / glass --accent-strong), which gives 5.44:1.
     badge_text = "PICO SPATIAL COMPOSE · 空间写信"
     bw = text_width(d, badge_text, font_badge) + 64
-    rounded_pill(d, (left_x, 128, left_x + int(bw), 202), fill=CLAY, radius=37)
+    rounded_pill(d, (left_x, 128, left_x + int(bw), 202), fill=CLAY_DEEP, radius=37)
     d.text((left_x + 32, 142), badge_text, font=font_badge, fill=CREAM)
 
     # Titles (title left; the real desk screen sits on the right).
@@ -373,7 +380,7 @@ def make_wide_poster(desk: Image.Image, font_path: Path | None,
         d.text((cx + 52, cy + 16), chip, font=font_chip, fill=INK)
         cx += cw + 24
 
-    d.text((left_x, 1306), POSTER_FOOTER, font=font_footer, fill=INK_MUTED)
+    d.text((left_x, 1306), POSTER_FOOTER, font=font_footer, fill=FOOTER_INK)
 
     # Right-side real desk screenshot in an aspect-matched glass frame.
     frame_box = (1230, 300, 2420, 1022)  # 1190x722 ~= desk 2240x1360 (1.647)

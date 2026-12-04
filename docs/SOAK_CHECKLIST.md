@@ -205,5 +205,5 @@ $ADB shell am force-stop $PKG
 
 ## D. 验收口径汇总
 
-- 自动化门禁（每次提交前）：`JAVA_HOME=...temurin-21 ANDROID_HOME=... ./gradlew --offline testDebugUnitTest assembleDebug` 全绿；`./gradlew --offline :app:recordStoreScreens assembleRelease` 物料与 release 构建通过；`python3 -I /Users/ln/Developer/Personal/vibelab-starter/tools/vibelab_check.py <repo>` 为 `FAIL 0`。
+- 自动化门禁（每次提交前）：`JAVA_HOME=...temurin-21 ANDROID_HOME=... ./gradlew --offline testDebugUnitTest assembleDebug` 全绿；`./gradlew --offline :app:recordStoreScreens assembleRelease` 物料与 release 构建通过；`python3 -I ~/Developer/Personal/vibelab-starter/tools/vibelab_check.py <repo>` 为 `FAIL 0`。
 - 真机门禁（提交赛事前由创作者完成）：本文件 B 部分 30 分钟协议全部满足，记录表存档；这是 `skills/vibelab-publish/SKILL.md` §8 中明确留给人类的事项，Agent 不代跑 adb/头显。

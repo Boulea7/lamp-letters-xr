@@ -32,6 +32,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -119,6 +120,7 @@ fun LampPrimaryButton(
     enabled: Boolean = true,
     leadingIcon: ImageVector? = null,
     iconContentDescription: String? = null,
+    maxLines: Int = Int.MAX_VALUE,
 ) {
     Button(
         onClick = onClick,
@@ -147,6 +149,8 @@ fun LampPrimaryButton(
                 fontSize = LampTokens.BodySize,
                 fontWeight = LampTokens.StrongWeight,
                 color = LampTokens.InkOnDark,
+                maxLines = maxLines,
+                overflow = TextOverflow.Ellipsis,
             )
         }
     }
@@ -171,6 +175,7 @@ fun LampGlassButton(
     iconContentDescription: String? = null,
     danger: Boolean = false,
     leadingContent: (@Composable () -> Unit)? = null,
+    maxLines: Int = Int.MAX_VALUE,
 ) {
     val container = if (danger) LampTokens.Danger else LampTokens.GlassButtonFill
     val content = if (danger) Color(0xFFFFF8F2) else LampTokens.Ink1
@@ -202,6 +207,8 @@ fun LampGlassButton(
                 fontSize = LampTokens.BodySize,
                 fontWeight = LampTokens.StrongWeight,
                 color = content,
+                maxLines = maxLines,
+                overflow = TextOverflow.Ellipsis,
             )
         }
     }

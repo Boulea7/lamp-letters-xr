@@ -316,6 +316,16 @@ class LampLettersController {
         onboardingVisible = false
     }
 
+    /**
+     * Re-opens the first-launch welcome guide from Settings (onboarding 问题4).
+     * Unlike [completeOnboarding], this does NOT touch `settings.onboardingDone`:
+     * the guide is a replay for an already-onboarded user, and dismissing it via
+     * Start/Back must not flip any persisted flag.
+     */
+    fun replayOnboarding() {
+        onboardingVisible = true
+    }
+
     /** Season actually rendered for the current settings + clock (AUTO resolves
      *  by device month, no location/network). */
     fun resolvedSeason(now: Long = nowMs): Season =

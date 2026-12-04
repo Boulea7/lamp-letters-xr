@@ -179,6 +179,9 @@ data class LampCopy(
     val settingClearData: String,
     val settingsDone: String,
     val settingsBack: String,
+    /** Settings entry that re-opens the first-launch welcome guide without
+     *  clearing the onboarding-done flag. */
+    val settingsReplayOnboarding: String,
     val clearConfirmTitle: String,
     val clearConfirmBody: String,
     val deleteConfirmTitle: String,
@@ -324,9 +327,13 @@ object LampStrings {
         lockedTitle = "封存中的未来信",
         lockedDateLabel = "设定启封日期",
         lockedHint = "到期后即可启封阅读；在此之前正文保持封存。",
-        lockedDelete = "删除这封未到期信",
+        // Onboarding 问题7 / interaction 问题9: the short single-line label
+        // fits the half-width button even at large font scales; the confirm
+        // dialog still carries the full title and irreversibility warning.
+        lockedDelete = "删除这封信",
         lockedClose = "关闭",
-        lockedPreviewDue = "预览到期效果",
+        // Onboarding 问题10: honest label for the in-memory demo simulation.
+        lockedPreviewDue = "预览到期后的样子（仅本次模拟）",
         previewDueToast = "已模拟到期：这封信现在可以启封；重启应用后恢复锁定",
         futureBannerKicker = "时间锁已开启 · 来自过去的信",
         futureBannerWritten = { d -> "写于 $d" },
@@ -352,6 +359,7 @@ object LampStrings {
         settingClearData = "清除我的全部信件",
         settingsDone = "完成",
         settingsBack = "返回",
+        settingsReplayOnboarding = "重新查看使用引导",
         clearConfirmTitle = "清除全部信件？",
         clearConfirmBody = "将删除你写的全部普通信、未来信与草稿；内置的三封经典书信保留。此操作不可撤销。",
         deleteConfirmTitle = "删除这封未到期信？",
@@ -494,9 +502,11 @@ object LampStrings {
         lockedTitle = "Sealed future letter",
         lockedDateLabel = "Scheduled unlock date",
         lockedHint = "It can be opened after the unlock date; the body stays sealed until then.",
-        lockedDelete = "Delete this sealed letter",
+        // Short single-line label for the half-width delete button.
+        lockedDelete = "Delete letter",
         lockedClose = "Close",
-        lockedPreviewDue = "Preview due",
+        // Honest label for the session-only due simulation.
+        lockedPreviewDue = "Preview the unlocked view (temporary)",
         previewDueToast = "Due simulated: this letter can be opened now; the lock returns after restart",
         futureBannerKicker = "Time lock opened · A letter from the past",
         futureBannerWritten = { d -> "Written $d" },
@@ -522,6 +532,7 @@ object LampStrings {
         settingClearData = "Delete all my letters",
         settingsDone = "Done",
         settingsBack = "Back",
+        settingsReplayOnboarding = "Replay the welcome guide",
         clearConfirmTitle = "Delete all letters?",
         clearConfirmBody = "This removes every ordinary letter, future letter and draft you wrote. The three bundled classics remain. This cannot be undone.",
         deleteConfirmTitle = "Delete this sealed letter?",

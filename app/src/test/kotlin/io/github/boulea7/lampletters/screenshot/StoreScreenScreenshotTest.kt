@@ -5,7 +5,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -28,6 +30,7 @@ import io.github.boulea7.lampletters.ui.desk.DeskScene
 import io.github.boulea7.lampletters.ui.desk.OnboardingCard
 import io.github.boulea7.lampletters.ui.reader.ReaderContent
 import io.github.boulea7.lampletters.ui.settings.LockedLetterPanel
+import io.github.boulea7.lampletters.ui.settings.SettingsPanel
 import io.github.boulea7.lampletters.ui.writing.WritingDeskContent
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -53,7 +56,8 @@ import java.io.FileInputStream
  *   real-writing-future-zh.png writing desk in FUTURE segment with date picker
  *   real-writing-empty-zh.png fresh ORDINARY writing desk: placeholder only,
  *                              no first-frame red body-required error
- *   real-locked-preview-zh.png locked future panel with the「预览到期效果」entry
+ *   real-locked-preview-zh.png locked future panel with the「预览到期…」entry
+ *   real-settings-zh.png        settings panel with the「重新查看使用引导」replay
  *   real-reader-future-zh.png  opened preview-due future letter + ritual banner (zh)
  *   real-reader-future-en.png   same future-letter banner in English
  *   real-onboarding-zh.png     first-launch A-case coach card (zh): brand tagline,
@@ -190,6 +194,8 @@ class StoreScreenScreenshotTest {
     // P1招牌高潮 evidence: the locked-info panel gains the full-width
     //「预览到期效果」demo entry (feedback=null in the JVM host, like the
     // writing host), with the live countdown and no clipping at 480dp width.
+    // ITEM 2 re-records with the honest longer label and the short single-line
+    //「删除这封信」delete label (onboarding 问题7/10).
     @Test
     @Config(qualifiers = LOCKED_PANEL_QUALIFIERS, application = Application::class)
     fun realLockedPanelPreviewEntryZh() {
@@ -203,6 +209,37 @@ class StoreScreenScreenshotTest {
                     feedback = null,
                     letterId = letterId,
                     onClose = {},
+                )
+            }
+        }
+    }
+
+    // Onboarding 问题4 evidence: the Settings Subwindow at the 480x900dp panel
+    // tier shows the new full-width「重新查看使用引导」replay entry directly
+    // above「关于与出处」. feedback=null in the JVM host; the scroll viewport
+    // is heightIn(max=600dp), so the bottom About/clear rows are below the fold
+    // by design (the frame evidences the top of the panel and the new entry).
+    @Test
+    @Config(qualifiers = SETTINGS_QUALIFIERS, application = Application::class)
+    fun realSettingsZh() {
+        val controller = StoreScreenFixtures.deskController(LocaleTag.ZH_CN)
+        captureStorePng("real-settings-zh.png") {
+            // The settings scroll viewport is capped at 600dp; the replay entry
+            // sits in the lower section above About/clear. Scroll to the bottom
+            // (re-keyed on maxValue so it applies after the first layout) so the
+            // committed frame evidences the new「重新查看使用引导」action.
+            val scrollState = rememberScrollState()
+            LaunchedEffect(scrollState.maxValue) {
+                if (scrollState.maxValue > 0) scrollState.scrollTo(scrollState.maxValue)
+            }
+            Box(Modifier.fillMaxSize().background(LampTokens.Paper0)) {
+                SettingsPanel(
+                    controller = controller,
+                    copy = controller.copy,
+                    feedback = null,
+                    onClose = {},
+                    onReplayOnboarding = {},
+                    scrollState = scrollState,
                 )
             }
         }
@@ -380,5 +417,8 @@ class StoreScreenScreenshotTest {
         private const val WRITING_QUALIFIERS = "w1120dp-h780dp-xhdpi"
         // Locked-info Subwindow content width (LampTokens.SubwindowWidth ~480dp).
         private const val LOCKED_PANEL_QUALIFIERS = "w480dp-h760dp-xhdpi"
+        // Settings Subwindow render tier (taller viewport so the replay entry
+        // and the main settings groups are visible; scroll area caps at 600dp).
+        private const val SETTINGS_QUALIFIERS = "w480dp-h900dp-xhdpi"
     }
 }

@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
@@ -29,6 +30,7 @@ import com.pico.spatial.ui.design.icons.filled.Lock
 import com.pico.spatial.ui.design.icons.outlined.ArrowLeft
 import com.pico.spatial.ui.design.icons.outlined.Book
 import com.pico.spatial.ui.design.icons.outlined.Delete
+import com.pico.spatial.ui.design.icons.outlined.Eye
 import io.github.boulea7.lampletters.core.model.LocaleTag
 import io.github.boulea7.lampletters.core.model.Season
 import io.github.boulea7.lampletters.core.rules.ReadingTypography
@@ -57,8 +59,10 @@ import kotlin.math.roundToInt
 fun SettingsPanel(
     controller: LampLettersController,
     copy: LampCopy,
-    feedback: LampFeedback,
+    onReplayOnboarding: () -> Unit,
+    feedback: LampFeedback? = null,
     onClose: () -> Unit,
+    scrollState: ScrollState = rememberScrollState(),
 ) {
     Column(
         modifier = Modifier
@@ -86,7 +90,7 @@ fun SettingsPanel(
             )
             if (!controller.settingsAboutOpen) {
                 LampPrimaryButton(text = copy.settingsDone, onClick = {
-                    feedback.close()
+                    feedback?.close()
                     onClose()
                 })
             }
@@ -96,13 +100,22 @@ fun SettingsPanel(
             modifier = Modifier
                 .fillMaxWidth()
                 .heightIn(max = 600.dp)
-                .verticalScroll(rememberScrollState()),
+                .verticalScroll(scrollState),
             verticalArrangement = Arrangement.spacedBy(LampTokens.SectionGap),
         ) {
             if (controller.settingsAboutOpen) {
-                AboutContent(controller = controller, copy = copy, feedback = feedback)
+                AboutContent(
+                    controller = controller,
+                    copy = copy,
+                    feedback = feedback,
+                )
             } else {
-                SettingsMainContent(controller = controller, copy = copy, feedback = feedback)
+                SettingsMainContent(
+                    controller = controller,
+                    copy = copy,
+                    feedback = feedback,
+                    onReplayOnboarding = onReplayOnboarding,
+                )
             }
         }
     }
@@ -112,7 +125,8 @@ fun SettingsPanel(
 private fun SettingsMainContent(
     controller: LampLettersController,
     copy: LampCopy,
-    feedback: LampFeedback,
+    feedback: LampFeedback?,
+    onReplayOnboarding: () -> Unit,
 ) {
     val settings = controller.settings
 
@@ -127,7 +141,7 @@ private fun SettingsMainContent(
                 selected = settings.locale == LocaleTag.ZH_CN,
                 modifier = Modifier.weight(1f),
                 onClick = {
-                    feedback.select()
+                    feedback?.select()
                     controller.setLocale(LocaleTag.ZH_CN)
                 },
             )
@@ -136,7 +150,7 @@ private fun SettingsMainContent(
                 selected = settings.locale == LocaleTag.EN_US,
                 modifier = Modifier.weight(1f),
                 onClick = {
-                    feedback.select()
+                    feedback?.select()
                     controller.setLocale(LocaleTag.EN_US)
                 },
             )
@@ -232,11 +246,24 @@ private fun SettingsMainContent(
         SeasonChoices(controller = controller, copy = copy, feedback = feedback)
     }
 
+    // Replay the first-launch guide (onboarding 问题4): re-opens the coach card
+    // over the desk without resetting the onboarding-done preference.
+    LampGlassButton(
+        text = copy.settingsReplayOnboarding,
+        onClick = {
+            feedback?.select()
+            onReplayOnboarding()
+        },
+        modifier = Modifier.fillMaxWidth(),
+        leadingIcon = PicoIcons.Outlined.Eye,
+        iconContentDescription = copy.settingsReplayOnboarding,
+    )
+
     // About + data ---------------------------------------------------------
     LampGlassButton(
         text = copy.settingAbout,
         onClick = {
-            feedback.select()
+            feedback?.select()
             controller.openAbout()
         },
         modifier = Modifier.fillMaxWidth(),
@@ -246,7 +273,7 @@ private fun SettingsMainContent(
     LampGlassButton(
         text = copy.settingClearData,
         onClick = {
-            feedback.select()
+            feedback?.select()
             controller.requestClearAll()
         },
         modifier = Modifier.fillMaxWidth(),
@@ -352,7 +379,7 @@ private fun SliderSection(
 private fun SeasonChoices(
     controller: LampLettersController,
     copy: LampCopy,
-    feedback: LampFeedback,
+    feedback: LampFeedback?,
 ) {
     val options = listOf(Season.AUTO, Season.SPRING, Season.SUMMER, Season.AUTUMN, Season.WINTER)
     // Two wrapped rows of weighted 60dp-target buttons (no experimental layout API).
@@ -370,7 +397,7 @@ private fun SeasonChoices(
                         LampPrimaryButton(
                             text = label,
                             onClick = {
-                                feedback.select()
+                                feedback?.select()
                                 controller.setSeason(season)
                             },
                             modifier = Modifier.weight(1f),
@@ -379,7 +406,7 @@ private fun SeasonChoices(
                         LampGlassButton(
                             text = label,
                             onClick = {
-                                feedback.select()
+                                feedback?.select()
                                 controller.setSeason(season)
                             },
                             modifier = Modifier.weight(1f),
@@ -399,12 +426,12 @@ private fun SeasonChoices(
 private fun AboutContent(
     controller: LampLettersController,
     copy: LampCopy,
-    feedback: LampFeedback,
+    feedback: LampFeedback?,
 ) {
     LampGlassButton(
         text = copy.aboutBack,
         onClick = {
-            feedback.close()
+            feedback?.close()
             controller.closeAbout()
         },
         modifier = Modifier.fillMaxWidth(),
@@ -611,6 +638,9 @@ fun LockedLetterPanel(
                     modifier = Modifier.weight(1f),
                     leadingIcon = PicoIcons.Outlined.Delete,
                     danger = true,
+                    // Onboarding 问题7 / interaction 问题9: the short delete
+                    // label must stay on one line in the half-width button.
+                    maxLines = 1,
                 )
             }
         }

@@ -96,8 +96,17 @@ class LampCopyParityTest {
             en.futureBannerFromDays(3),
         ).forEach { assertTrue("blank banner/preview copy: '$it'", it.isNotBlank()) }
 
-        assertEquals("预览到期效果", zh.lockedPreviewDue)
-        assertEquals("Preview due", en.lockedPreviewDue)
+        assertEquals("预览到期后的样子（仅本次模拟）", zh.lockedPreviewDue)
+        assertEquals("Preview the unlocked view (temporary)", en.lockedPreviewDue)
+
+        // Onboarding 问题7: the locked-panel delete label is the short
+        // single-line form in both locales.
+        assertEquals("删除这封信", zh.lockedDelete)
+        assertEquals("Delete letter", en.lockedDelete)
+
+        // Onboarding 问题4: the settings replay entry exists and is localized.
+        assertEquals("重新查看使用引导", zh.settingsReplayOnboarding)
+        assertEquals("Replay the welcome guide", en.settingsReplayOnboarding)
 
         val zhDays = zh.futureBannerFromDays(3)
         assertTrue(zhDays.contains("3"))

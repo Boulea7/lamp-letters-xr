@@ -343,6 +343,13 @@ fun MainDeskScreen(controller: LampLettersController, rootModifier: Modifier = M
                     copy = copy,
                     feedback = feedback,
                     onClose = { controller.closeSubwindow() },
+                    // Onboarding 问题4: close the settings Subwindow first so the
+                    // main-window coach card is the single modal layer; the back
+                    // route in LampLettersController handles the guide dismissal.
+                    onReplayOnboarding = {
+                        controller.closeSubwindow()
+                        controller.replayOnboarding()
+                    },
                 )
             }
         }

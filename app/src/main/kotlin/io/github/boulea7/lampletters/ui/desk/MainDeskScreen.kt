@@ -34,9 +34,16 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.pico.spatial.ui.design.Icon
@@ -498,8 +505,12 @@ private val SHELF_GAP = 20.dp
 private val SHELF_CONTENT_PADDING_H = 4.dp
 /** Width of the explicit third-card peek guaranteed by the adaptive formula. */
 private val SHELF_PEEK_WIDTH = 64.dp
-/** Width of the right-edge fade that softens the peek into the glass/stage. */
-private val SHELF_FADE_WIDTH = 56.dp
+/**
+ * Width of the true alpha-fade band at each shelf viewport edge. The band
+ * covers the ~64dp peek so a card crossing the edge dissolves through a
+ * gradient DstIn mask instead of being hard-clipped with half glyphs.
+ */
+private val SHELF_EDGE_FADE_WIDTH = 64.dp
 
 /**
  * Adaptive envelope shelf (review F1): the old fixed 300dp cards + 20dp gaps
@@ -507,9 +518,11 @@ private val SHELF_FADE_WIDTH = 56.dp
  * 1040dp minimum width, with the clipped card's Open button outside the view).
  * Card width is derived from the available shelf width so every supported
  * window size shows TWO complete cards plus a clear ~68dp peek of the next
- * card; a warm fade overlay at the right edge and the page dots in the footer
- * communicate that more letters exist. The peek card's CTA is never the only
- * visible action: the two full cards always carry their own buttons.
+ * card; a gradient alpha mask ([Modifier.shelfEdgeFadeMask]) dissolves the
+ * peeking card at the viewport edge (right edge whenever more cards exist
+ * ahead, left edge once the row is scrolled back), and the page dots in the
+ * footer communicate that more letters exist. The peek card's CTA is never
+ * the only visible action: the two full cards always carry their own buttons.
  *
  * The row height is not fixed either: the caller gives it `Modifier.weight(1f)`
  * inside the shelf Column, so at the 1040x640 minimum window the title, the
@@ -542,9 +555,21 @@ private fun EnvelopeShelfRow(
                 SHELF_GAP * 2 -
                 SHELF_PEEK_WIDTH
             ) / 2
+        // Edge masks follow the scroll position: the end (right in LTR) edge
+        // fades while another card is peeking ahead; the start (left in LTR)
+        // edge only fades after the row has scrolled away from its first item,
+        // so the fully visible first card is never washed out at rest.
+        val fadeAtStart = listState.canScrollBackward
+        val fadeAtEnd = listState.canScrollForward
         LazyRow(
             state = listState,
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier
+                .fillMaxSize()
+                .shelfEdgeFadeMask(
+                    fadeWidth = SHELF_EDGE_FADE_WIDTH,
+                    fadeAtStart = fadeAtStart,
+                    fadeAtEnd = fadeAtEnd,
+                ),
             contentPadding = PaddingValues(
                 horizontal = SHELF_CONTENT_PADDING_H,
                 vertical = 6.dp,
@@ -564,26 +589,65 @@ private fun EnvelopeShelfRow(
                 )
             }
         }
-        // Right-edge fade: transparent at its left edge -> warm paper at the
-        // viewport edge, so the peeking card dissolves instead of being hard
-        // clipped. The overlay has no pointer input.
-        Box(
-            modifier = Modifier
-                .align(Alignment.CenterEnd)
-                .fillMaxHeight()
-                .width(SHELF_FADE_WIDTH)
-                .background(
-                    Brush.horizontalGradient(
-                        colors = listOf(
-                            Color(0x00FAF8F3),
-                            Color(0x73FAF8F3),
-                            LampTokens.Paper1,
-                        ),
-                    ),
-                ),
-        )
     }
 }
+
+/**
+ * Fades the shelf list's own pixels to transparent across a [fadeWidth] band
+ * at the start/end viewport edges.
+ *
+ * The mask is a horizontal alpha ramp painted with [BlendMode.DstIn] inside an
+ * offscreen [graphicsLayer], so it multiplies only the LazyRow content (cards,
+ * envelopes, CTAs and their shadows); the procedural desk scene and the lamp
+ * layers behind/above the shelf are untouched and show through the dissolved
+ * edge. This replaces the earlier color-wash overlay, which only lightened the
+ * clipped glyphs toward a fixed paper color and left a hard seam where the
+ * wash ended against the desk backdrop. With the mask, a card crossing the
+ * edge reaches zero alpha exactly at the LazyRow clip boundary, so no half
+ * character or hard vertical cut is visible.
+ */
+private fun Modifier.shelfEdgeFadeMask(
+    fadeWidth: Dp,
+    fadeAtStart: Boolean,
+    fadeAtEnd: Boolean,
+): Modifier = this
+    .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+    .drawWithContent {
+        drawContent()
+        val bandPx = fadeWidth.toPx()
+        val widthPx = size.width
+        val heightPx = size.height
+        if (fadeAtEnd && widthPx > bandPx) {
+            // Mask alpha is opaque at the inner side of the band and ramps to
+            // zero at the viewport edge: the peeking card dissolves outward.
+            val bandStart = widthPx - bandPx
+            drawRect(
+                brush = Brush.horizontalGradient(
+                    0f to Color.White,
+                    1f to Color.Transparent,
+                    startX = bandStart,
+                    endX = widthPx,
+                ),
+                topLeft = Offset(bandStart, 0f),
+                size = Size(bandPx, heightPx),
+                blendMode = BlendMode.DstIn,
+            )
+        }
+        if (fadeAtStart && widthPx > bandPx) {
+            // Mirrored ramp for the edge the row scrolls under.
+            drawRect(
+                brush = Brush.horizontalGradient(
+                    0f to Color.Transparent,
+                    1f to Color.White,
+                    startX = 0f,
+                    endX = bandPx,
+                ),
+                topLeft = Offset(0f, 0f),
+                size = Size(bandPx, heightPx),
+                blendMode = BlendMode.DstIn,
+            )
+        }
+    }
 
 /**
  * Shelf footer: the gaze/pinch teaching hint in a warm glass pill (review F6:

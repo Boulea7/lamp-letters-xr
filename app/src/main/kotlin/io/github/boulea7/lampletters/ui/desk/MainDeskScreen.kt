@@ -454,6 +454,11 @@ internal fun DeskForegroundContent(
     modifier: Modifier = Modifier,
 ) {
     val settings = controller.settings
+    // Main-window modal layers (confirm dialog or first-launch/replayed
+    // onboarding) gate the background lamp sliders too: while a modal is open
+    // the rail controls must not be keyboard-focusable or changeable
+    // (interaction 问题8 modal focus gating).
+    val modalOpen = controller.confirmDialog != null || controller.onboardingVisible
     Column(
         modifier = modifier
             .fillMaxSize()
@@ -532,7 +537,11 @@ internal fun DeskForegroundContent(
                 modifier = Modifier.width(308.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
-                LampControlCard(controller = controller, copy = copy)
+                LampControlCard(
+                    controller = controller,
+                    copy = copy,
+                    slidersEnabled = !modalOpen,
+                )
                 DeskStatsCard(
                     stats = stats,
                     copy = copy,
@@ -912,13 +921,13 @@ private fun DeskHeader(
         }
         // Season chip is a real cycle control (onboarding finding 8 / interaction
         // finding 12): the capsule season button was the only cycle path and the
-        // header chip looked like a static label. The merged semantics already
-        // announce the season label; an explicit content description is wired by
-        // the unified semantics pass.
+        // header chip looked like a static label. The explicit content
+        // description names the cycle action for accessibility (问题7).
         Row(
             modifier = Modifier
                 .lampHitTarget()
                 .clickable(role = Role.Button, onClick = onCycleSeason)
+                .semantics { contentDescription = copy.capsuleSeasonCd }
                 .lampGlassSurface(
                     shape = RoundedCornerShape(LampTokens.RadiusPill),
                     fill = LampTokens.GlassCard,
@@ -944,7 +953,11 @@ private fun DeskHeader(
 }
 
 @Composable
-private fun LampControlCard(controller: LampLettersController, copy: LampCopy) {
+private fun LampControlCard(
+    controller: LampLettersController,
+    copy: LampCopy,
+    slidersEnabled: Boolean = true,
+) {
     val settings = controller.settings
     Column(
         modifier = Modifier
@@ -977,6 +990,7 @@ private fun LampControlCard(controller: LampLettersController, copy: LampCopy) {
             value = settings.lampBrightness,
             range = 0f..1f,
             onChange = controller::setLampBrightness,
+            enabled = slidersEnabled,
         )
         LampSliderRow(
             label = copy.settingColorTemp,
@@ -984,6 +998,7 @@ private fun LampControlCard(controller: LampLettersController, copy: LampCopy) {
             value = settings.lampColorTempK.toFloat(),
             range = 2200f..4000f,
             onChange = { controller.setLampColorTempK(it.roundToInt()) },
+            enabled = slidersEnabled,
         )
         // F9: short endpoint labels with wrapping protection so the two ends
         // never touch in the 268dp content width of the 308dp rail (and under
@@ -1023,6 +1038,7 @@ private fun LampSliderRow(
     value: Float,
     range: ClosedFloatingPointRange<Float>,
     onChange: (Float) -> Unit,
+    enabled: Boolean = true,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Row(
@@ -1037,6 +1053,7 @@ private fun LampSliderRow(
             onValueChange = onChange,
             valueRange = range,
             modifier = Modifier.fillMaxWidth(),
+            enabled = enabled,
         )
     }
 }
@@ -1130,6 +1147,10 @@ internal fun DeskCapsule(
             text = seasonLabel,
             onClick = onCycleSeason,
             iconContentDescription = copy.capsuleSeasonCd,
+            // leadingContent (the per-season Canvas icon) drops
+            // iconContentDescription, so set the whole-button description too
+            // (interaction 问题7).
+            contentDescription = copy.capsuleSeasonCd,
             leadingContent = {
                 SeasonIcon(
                     season = season,

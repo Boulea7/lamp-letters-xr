@@ -22,6 +22,7 @@ import io.github.boulea7.lampletters.state.LampLettersController
 import io.github.boulea7.lampletters.tokens.LampTokens
 import io.github.boulea7.lampletters.tokens.SeasonTheme
 import io.github.boulea7.lampletters.tokens.lampLightColor
+import io.github.boulea7.lampletters.ui.common.LampConfirmDialog
 import io.github.boulea7.lampletters.ui.common.rememberLampSerifFamily
 import io.github.boulea7.lampletters.ui.desk.DeskCapsule
 import io.github.boulea7.lampletters.ui.desk.DeskForegroundContent
@@ -59,6 +60,7 @@ import java.io.FileInputStream
  *                              no first-frame red body-required error
  *   real-empty-desk-zh.png     recovery empty desk with write/reload actions
  *   real-reader-missing-zh.png reader missing-letter page (independent copy)
+ *   real-confirm-dialog-zh.png clear-all modal with scrim + focus group
  *   real-locked-preview-zh.png locked future panel with the「预览到期…」entry
  *   real-settings-zh.png        settings panel with the「重新查看使用引导」replay
  *   real-reader-future-zh.png  opened preview-due future letter + ritual banner (zh)
@@ -286,6 +288,27 @@ class StoreScreenScreenshotTest {
                     copy = LampStrings.forLocale(LocaleTag.ZH_CN),
                     reduceTransparency = false,
                     onClose = {},
+                )
+            }
+        }
+    }
+
+    // Interaction 问题8 / CE-010 evidence: the main-window clear-all modal with
+    // the Role.Button scrim and focus-grouped card; the fixture copy matches
+    // LampCopy.clearConfirm* (the screenshot uses the exact review wording).
+    @Test
+    @Config(qualifiers = DESK_QUALIFIERS, application = Application::class)
+    fun realConfirmDialogZh() {
+        captureStorePng("real-confirm-dialog-zh.png") {
+            Box(Modifier.fillMaxSize().background(LampTokens.Paper0)) {
+                LampConfirmDialog(
+                    title = "清除全部信件？",
+                    body = "将删除你写的全部普通信、未来信与草稿；内置三封经典书信保留。此操作不可撤销。",
+                    confirmText = "删除",
+                    cancelText = "取消",
+                    destructive = true,
+                    onConfirm = {},
+                    onDismiss = {},
                 )
             }
         }

@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Debug-variant-only manifest additions for the JVM test stack.
+
+  Robolectric 4.18 resolves every launched activity against the merged
+  manifest (Robolectric PR #4736). The Compose UI test rule
+  (androidx.compose.ui.test.junit4.createComposeRule, used by
+  EnvelopeCardSemanticsTest) launches androidx.activity.ComponentActivity,
+  which the production manifest does not declare (the app's only activity is
+  the PICO Spatial LaunchActivity). Declaring the library activity here makes
+  the rule resolvable under Robolectric. This source set merges into the debug
+  variant and the test classpath only; `assembleRelease` uses src/main +
+  src/release and is unaffected, and no permission is added.
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <application>
+        <activity
+            android:name="androidx.activity.ComponentActivity"
+            android:exported="false" />
+    </application>
+
+</manifest>

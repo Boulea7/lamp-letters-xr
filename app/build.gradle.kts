@@ -109,6 +109,9 @@ dependencies {
     testImplementation(libs.roborazzi.compose)
     testImplementation(libs.robolectric)
     testImplementation(libs.androidx.test.core)
+    // Compose test rule for EnvelopeCardSemanticsTest (letter-level merged
+    // semantics / focus naming). Test-only; no APK or permission impact.
+    testImplementation(libs.androidx.compose.ui.test.junit4)
 }
 
 // Directory the screenshot tests write real-*.png into. The recordStoreScreens

@@ -4,6 +4,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -24,16 +25,19 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.pico.spatial.ui.design.Icon
@@ -95,6 +99,10 @@ fun EnvelopeCard(
     val hovered by interactionSource.collectIsHoveredAsState()
     var progress by remember { mutableFloatStateOf(0f) }
     var armed by remember { androidx.compose.runtime.mutableStateOf(true) }
+    // Keyboard focus drives the 3dp terracotta focus ring (interaction 问题5,
+    // SPEC §9.2); hover scale/spatialHoverEffect stay a separate pointer/gaze
+    // feedback channel.
+    var cardFocused by remember { mutableStateOf(false) }
     // Windowed coalescer (not a permanent latch): same-burst double activations
     // (dwell completion + a near-simultaneous pinch/Open tap) are merged, but a
     // later deliberate re-open of a READ card after the reader closes is allowed.
@@ -158,17 +166,37 @@ fun EnvelopeCard(
             .graphicsLayer { scaleX = scale; scaleY = scale }
             .spatialHoverEffect()
             .hoverable(interactionSource)
+            .onFocusChanged { cardFocused = it.isFocused }
             .clickable(
                 interactionSource = interactionSource,
                 indication = null,
-                role = Role.Button,
                 onClick = cardClick,
             )
+            // The card root stays clickable for pointer/gaze/pinch activation but
+            // is not an extra keyboard stop: Tab lands on the explicit Open/
+            // Details CTA inside (interaction 问题6 nested focus stops).
+            .focusProperties { canFocus = false }
+            // Merge the title, meta and CTA naming into ONE card-level
+            // accessibility action (interaction 问题7 letter-level naming).
+            .semantics(mergeDescendants = true) {}
             .lampGlassSurface(
                 shape = RoundedCornerShape(LampTokens.RadiusPanel),
                 fill = LampTokens.GlassCard,
                 opaque = opaqueSurfaces,
                 elevation = 6.dp,
+            )
+            // 3dp terracotta focus ring per SPEC §9.2 (interaction 问题5); it is
+            // distinct from the hover scale / spatialHoverEffect highlight.
+            .then(
+                if (cardFocused) {
+                    Modifier.border(
+                        width = 3.dp,
+                        color = LampTokens.Accent,
+                        shape = RoundedCornerShape(LampTokens.RadiusPanel),
+                    )
+                } else {
+                    Modifier
+                },
             )
             // Compact vertical rhythm so the locked card (two status lines)
             // still fits the adaptive shelf row at the 1040x640 minimum window
@@ -220,7 +248,10 @@ fun EnvelopeCard(
                     fireOpen()
                 },
                 modifier = Modifier.fillMaxWidth(),
-                iconContentDescription = copy.cardOpenCd(letter.title),
+                // The Open button has no leading icon, so the old
+                // iconContentDescription was silently ignored; the button-level
+                // content description carries the letter title (问题7).
+                contentDescription = copy.cardOpenCd(letter.title),
             )
         } else {
             LampGlassButton(
@@ -229,6 +260,7 @@ fun EnvelopeCard(
                 modifier = Modifier.fillMaxWidth(),
                 leadingIcon = PicoIcons.Filled.Lock,
                 iconContentDescription = copy.cardLockedCd(letter.title),
+                contentDescription = copy.cardLockedCd(letter.title),
             )
         }
     }

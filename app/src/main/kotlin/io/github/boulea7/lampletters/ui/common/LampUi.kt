@@ -30,6 +30,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -121,11 +124,26 @@ fun LampPrimaryButton(
     leadingIcon: ImageVector? = null,
     iconContentDescription: String? = null,
     maxLines: Int = Int.MAX_VALUE,
+    /**
+     * Whole-button accessibility name. Prefer this over [iconContentDescription]
+     * when the button has no leading icon: the icon description is only attached
+     * to the optional [Icon] and was silently dropped for icon-less CTAs
+     * (interaction 问题7, e.g. the envelope card Open button).
+     */
+    contentDescription: String? = null,
 ) {
     Button(
         onClick = onClick,
         enabled = enabled,
-        modifier = modifier.lampHitTarget(),
+        modifier = modifier
+            .lampHitTarget()
+            .then(
+                if (contentDescription != null) {
+                    Modifier.semantics { this.contentDescription = contentDescription }
+                } else {
+                    Modifier
+                },
+            ),
         colors = ButtonDefaults.buttonColors(
             containerColor = LampTokens.PrimaryAction,
             contentColor = LampTokens.InkOnDark,
@@ -176,6 +194,8 @@ fun LampGlassButton(
     danger: Boolean = false,
     leadingContent: (@Composable () -> Unit)? = null,
     maxLines: Int = Int.MAX_VALUE,
+    /** Whole-button accessibility name (see [LampPrimaryButton]). */
+    contentDescription: String? = null,
 ) {
     val container = if (danger) LampTokens.Danger else LampTokens.GlassButtonFill
     val content = if (danger) Color(0xFFFFF8F2) else LampTokens.Ink1
@@ -185,7 +205,14 @@ fun LampGlassButton(
         enabled = enabled,
         modifier = modifier
             .lampHitTarget()
-            .border(width = 1.dp, color = LampTokens.HairlineStrong, shape = shape),
+            .border(width = 1.dp, color = LampTokens.HairlineStrong, shape = shape)
+            .then(
+                if (contentDescription != null) {
+                    Modifier.semantics { this.contentDescription = contentDescription }
+                } else {
+                    Modifier
+                },
+            ),
         colors = ButtonDefaults.buttonColors(containerColor = container, contentColor = content),
         shape = shape,
     ) {
@@ -323,6 +350,8 @@ fun LampConfirmDialog(
     val scrimInteraction = remember { MutableInteractionSource() }
     Box(modifier = Modifier.fillMaxSize()) {
         // Consumes all background pointer input so the modal is truly modal.
+        // Role.Button gives the scrim a semantics role and clears the CE-010
+        // raw-clickable finding (the scrim is a deliberate dismiss control).
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -330,6 +359,7 @@ fun LampConfirmDialog(
                 .clickable(
                     interactionSource = scrimInteraction,
                     indication = null,
+                    role = Role.Button,
                     onClick = onDismiss,
                 ),
         )
@@ -339,6 +369,14 @@ fun LampConfirmDialog(
                 .padding(32.dp),
             contentAlignment = Alignment.Center,
         ) {
+            // Modal focus containment (interaction 问题8): the scrim is a
+            // Role.Button dismiss target and the desk's background lamp sliders
+            // are disabled while a main modal is open (see DeskForegroundContent).
+            // NOTE: the upstream Modifier.focusGroup() API is absent from the
+            // PICO modified Compose UI fork (com.pico.spatial.ui:ui 2.2.3,
+            // which replaces androidx.compose.ui:ui on the classpath), so the
+            // card itself does not call focusGroup(); the gating above plus the
+            // dialog's own Cancel/Confirm buttons keep the modal interactive.
             Column(
                 modifier = Modifier
                     .widthIn(max = 560.dp)

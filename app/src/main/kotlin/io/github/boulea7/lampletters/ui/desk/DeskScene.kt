@@ -47,13 +47,15 @@ private const val LAMP_ANCHOR_X_FRACTION = 0.76f
  * Shade top as a fraction of stage height (card row top is ~0.20-0.22h).
  *
  * Glass P1-1 follow-up: after the anchor moved to [LAMP_ANCHOR_X_FRACTION],
- * the front shade (drawn above the foreground rail) still touched the right
- * rail card's title glyphs at the 1120dp tier (title ink ~133-151dp while
- * the shade body spanned ~106-155dp at 0.155). Raising to 0.125 lifts the
- * shade body to ~85-136dp so its bottom clears the title band on both the
- * 1120x680 and 1040x640 tiers; the re-rendered crops are the acceptance.
+ * the front shade (drawn above the foreground rail) touched the right rail
+ * card's title glyphs. 0.155 put the shade body at ~106-155dp against the
+ * title ink band ~133-151dp; 0.125 cleared the CJK title on the 1120/1040
+ * tiers but the English "Lamp & season" thin first letters still caught the
+ * glowing underside ellipse. 0.105 lifts the shade body to ~72-122dp and the
+ * glow ellipse bottom to ~130dp at 1120x680 (and higher at 1040x640), clear
+ * of the title band in both locales; the re-rendered crops are the acceptance.
  */
-private const val LAMP_SHADE_Y_FRACTION = 0.125f
+private const val LAMP_SHADE_Y_FRACTION = 0.105f
 
 /**
  * The lamp-lit desk stage for the main window, drawn entirely with Compose

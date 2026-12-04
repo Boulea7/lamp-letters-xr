@@ -20,6 +20,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.pico.spatial.ui.design.Text
@@ -121,6 +122,13 @@ internal fun WritingDeskContent(
     // Local in-flight guard for the confirm button; the controller also has a
     // content+time dedupe guard so no input path can commit two letters.
     var submitting by remember { mutableStateOf(false) }
+
+    // Empty-body error timing (onboarding 问题6): the red BlankBody message must
+    // not accuse the user on the first frame. It only appears after the body
+    // field has lost focus once or a submit was attempted; the primary buttons
+    // are disabled while validation is invalid, so focus-loss is the real path.
+    var bodyTouched by remember { mutableStateOf(false) }
+    var submitAttempted by remember { mutableStateOf(false) }
 
     // Reset the button guard whenever the seal dialog is (re)opened.
     LaunchedEffect(controller.writingSealConfirm) {
@@ -259,7 +267,11 @@ internal fun WritingDeskContent(
                     TextField(
                         value = draft.body,
                         onValueChange = { value -> controller.updateDraft { it.copy(body = value) } },
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .onFocusChanged { state ->
+                                if (!state.isFocused) bodyTouched = true
+                            },
                         placeholder = {
                             Text(
                                 text = copy.fieldBodyPlaceholder,
@@ -274,7 +286,9 @@ internal fun WritingDeskContent(
                         ),
                     )
                 }
-                if (validation.issues.any { it is LetterIssue.BlankBody }) {
+                if ((bodyTouched || submitAttempted) &&
+                    validation.issues.any { it is LetterIssue.BlankBody }
+                ) {
                     Text(
                         text = copy.bodyRequired,
                         fontSize = LampTokens.MetaSize,
@@ -331,6 +345,7 @@ internal fun WritingDeskContent(
                     LampPrimaryButton(
                         text = copy.actionSaveOrdinary,
                         onClick = {
+                            submitAttempted = true
                             if (submitting) return@LampPrimaryButton
                             submitting = true
                             controller.saveOrdinaryLetter(draft.title, draft.recipient, draft.body)
@@ -343,7 +358,10 @@ internal fun WritingDeskContent(
                 } else {
                     LampPrimaryButton(
                         text = copy.actionSealFuture,
-                        onClick = { controller.requestWritingSealConfirm() },
+                        onClick = {
+                            submitAttempted = true
+                            controller.requestWritingSealConfirm()
+                        },
                         enabled = validation.isValid,
                         modifier = Modifier.weight(1f),
                     )
@@ -416,10 +434,17 @@ private fun SegmentChoice(
 }
 
 /**
- * Day-granularity date picker with explicit previous/next/+1-year controls.
- * Every control is a standard 60dp PICO button (gaze/pinch/keyboard
- * equivalent); the rule "minimum tomorrow" is enforced by disabling the
- * previous step that would land on today or earlier and by validation.
+ * Day-granularity date picker with explicit previous/next/+1-year controls and
+ * three today-anchored quick presets (onboarding 问题5). Every control is a
+ * standard 60dp PICO button (gaze/pinch/keyboard equivalent); the rule
+ * "minimum tomorrow" is enforced by disabling the previous step that would
+ * land on today or earlier and by validation.
+ *
+ * Glass P2-5: the stepper axis is a full-width Box with SpaceBetween groups
+ * (previous on the start, next + +1 year on the end) and the date Text centered
+ * on the whole row via [Alignment.Center], so the date axis shares the window's
+ * center with the title and the bottom dual CTAs instead of sitting in a
+ * weight column.
  */
 @Composable
 private fun DatePickerRow(
@@ -428,31 +453,64 @@ private fun DatePickerRow(
     copy: LampCopy,
     onDateChange: (LocalDate) -> Unit,
 ) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        LampGlassButton(
-            text = copy.datePrev,
-            onClick = { onDateChange(date.minusDays(1)) },
-            enabled = date.minusDays(1).isAfter(today),
-        )
-        Text(
-            text = date.toString(),
-            fontSize = LampTokens.TitleSmSize,
-            fontWeight = LampTokens.StrongWeight,
-            color = LampTokens.AccentPressed,
-            modifier = Modifier.weight(1f),
-            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-        )
-        LampGlassButton(
-            text = copy.dateNext,
-            onClick = { onDateChange(date.plusDays(1)) },
-        )
-        LampGlassButton(
-            text = copy.datePlusYear,
-            onClick = { onDateChange(date.plusYears(1)) },
-        )
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Box(modifier = Modifier.fillMaxWidth()) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                LampGlassButton(
+                    text = copy.datePrev,
+                    onClick = { onDateChange(date.minusDays(1)) },
+                    enabled = date.minusDays(1).isAfter(today),
+                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    LampGlassButton(
+                        text = copy.dateNext,
+                        onClick = { onDateChange(date.plusDays(1)) },
+                    )
+                    LampGlassButton(
+                        text = copy.datePlusYear,
+                        onClick = { onDateChange(date.plusYears(1)) },
+                    )
+                }
+            }
+            Text(
+                text = date.toString(),
+                fontSize = LampTokens.TitleSmSize,
+                fontWeight = LampTokens.StrongWeight,
+                color = LampTokens.AccentPressed,
+                modifier = Modifier.align(Alignment.Center),
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+            )
+        }
+        // Quick presets are anchored to TODAY (LocalDates.quickUnlockDates),
+        // not the currently selected date, so repeated use cannot accumulate
+        // relative shifts and every preset stays beyond tomorrow.
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            val quickDates = LocalDates.quickUnlockDates(today)
+            LampGlassButton(
+                text = copy.dateQuickWeek,
+                onClick = { onDateChange(quickDates[0]) },
+                modifier = Modifier.weight(1f),
+            )
+            LampGlassButton(
+                text = copy.dateQuickMonth,
+                onClick = { onDateChange(quickDates[1]) },
+                modifier = Modifier.weight(1f),
+            )
+            LampGlassButton(
+                text = copy.dateQuickQuarter,
+                onClick = { onDateChange(quickDates[2]) },
+                modifier = Modifier.weight(1f),
+            )
+        }
     }
 }

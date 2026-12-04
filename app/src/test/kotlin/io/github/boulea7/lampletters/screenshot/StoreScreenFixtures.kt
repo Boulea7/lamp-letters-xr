@@ -102,6 +102,18 @@ object StoreScreenFixtures {
         return controller
     }
 
+    /**
+     * Writing-desk controller with a fresh empty ORDINARY draft (the first
+     * frame of the writing desk on a new install). Used by
+     * real-writing-empty-zh to prove the red BlankBody error is gated behind
+     * focus-loss/submit and does not accuse the user on first open.
+     */
+    fun writingEmptyController(locale: LocaleTag = LocaleTag.ZH_CN): LampLettersController {
+        val controller = LampLettersController()
+        controller.setLocale(locale)
+        return controller
+    }
+
     /** The 傅雷 seed letter (longest serif body with the public-domain card). */
     fun fuleiLetter(): Letter =
         bundledSeedLetters().first { it.id == "seed-fulei-chizi-1954" }

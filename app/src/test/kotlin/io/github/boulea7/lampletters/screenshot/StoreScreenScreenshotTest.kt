@@ -51,6 +51,8 @@ import java.io.FileInputStream
  *   real-desk-en.png           English locale of the desk window
  *   real-reader-zh.png         opened 傅雷 letter with serif body + source card
  *   real-writing-future-zh.png writing desk in FUTURE segment with date picker
+ *   real-writing-empty-zh.png fresh ORDINARY writing desk: placeholder only,
+ *                              no first-frame red body-required error
  *   real-locked-preview-zh.png locked future panel with the「预览到期效果」entry
  *   real-reader-future-zh.png  opened preview-due future letter + ritual banner (zh)
  *   real-reader-future-en.png   same future-letter banner in English
@@ -173,6 +175,16 @@ class StoreScreenScreenshotTest {
     fun realWritingFutureDatePickerZh() {
         val controller = StoreScreenFixtures.writingController(LocaleTag.ZH_CN)
         captureStorePng("real-writing-future-zh.png") { WritingCaptureHost(controller) }
+    }
+
+    // Onboarding 问题6: a brand-new empty ORDINARY draft must render only the
+    // placeholder and autosave note on the first frame — the red BlankBody
+    // message is gated behind body focus-loss or a submit attempt.
+    @Test
+    @Config(qualifiers = WRITING_QUALIFIERS, application = Application::class)
+    fun realWritingEmptyInitialZh() {
+        val controller = StoreScreenFixtures.writingEmptyController(LocaleTag.ZH_CN)
+        captureStorePng("real-writing-empty-zh.png") { WritingCaptureHost(controller) }
     }
 
     // P1招牌高潮 evidence: the locked-info panel gains the full-width

@@ -40,6 +40,15 @@ object LocalDates {
     fun defaultUnlockEpochMs(nowMs: Long, zone: ZoneId, daysAhead: Long = 365L): Long =
         epochMillis(localDate(nowMs, zone).plusDays(daysAhead), zone)
 
+    /**
+     * Date-picker quick presets anchored to TODAY (not the currently selected
+     * date): +7 days, +1 month, +3 months. Anchoring to today avoids the
+     * "one year after the already-shifted date" accumulation bug, and every
+     * preset is strictly after tomorrow so the minimum-date rule holds.
+     */
+    fun quickUnlockDates(today: LocalDate): List<LocalDate> =
+        listOf(today.plusDays(7), today.plusMonths(1), today.plusMonths(3))
+
     fun isoDate(epochMs: Long, zone: ZoneId): String =
         localDate(epochMs, zone).format(ISO_DATE)
 

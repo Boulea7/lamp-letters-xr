@@ -34,6 +34,7 @@ import io.github.boulea7.lampletters.ui.reader.ReaderContent
 import io.github.boulea7.lampletters.ui.settings.LockedLetterPanel
 import io.github.boulea7.lampletters.ui.settings.SettingsPanel
 import io.github.boulea7.lampletters.ui.writing.WritingDeskContent
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -180,10 +181,19 @@ class StoreScreenScreenshotTest {
     }
 
     @Test
-    @Config(qualifiers = WRITING_QUALIFIERS, application = Application::class)
+    @Config(qualifiers = WRITING_FUTURE_QUALIFIERS, application = Application::class)
     fun realWritingFutureDatePickerZh() {
         val controller = StoreScreenFixtures.writingController(LocaleTag.ZH_CN)
-        captureStorePng("real-writing-future-zh.png") { WritingCaptureHost(controller) }
+        // The future frame adds the 一周后/一月后/三月后 quick-preset row to
+        // the fixed date block; at the production 1120x780dp tier the
+        // weight(1f) form viewport cuts the 240dp body editor's first text line
+        // at the scroll boundary. The store capture host uses a taller window
+        // (1120x1040dp) so the whole body card + autosave note render above the
+        // fixed 启封日期 section at initialScrollY=0; production layout is
+        // unchanged (the real 780dp window scrolls the form as designed).
+        val (width, height) = captureStorePng("real-writing-future-zh.png") { WritingCaptureHost(controller) }
+        assertEquals(WRITING_FUTURE_WIDTH_PX, width)
+        assertEquals(WRITING_FUTURE_HEIGHT_PX, height)
     }
 
     // Onboarding 问题6: a brand-new empty ORDINARY draft must render only the
@@ -314,7 +324,7 @@ class StoreScreenScreenshotTest {
         }
     }
 
-    private fun captureStorePng(fileName: String, content: @Composable () -> Unit) {
+    private fun captureStorePng(fileName: String, content: @Composable () -> Unit): Pair<Int, Int> {
         val dir = File(System.getProperty("store.screens.dir") ?: "build/store-screens")
         dir.mkdirs()
         val out = File(dir, fileName)
@@ -329,6 +339,7 @@ class StoreScreenScreenshotTest {
         val (width, height) = readPngDimensions(out)
         assertTrue("screenshot has no decodable dimensions: ${out.absolutePath}", width > 0 && height > 0)
         println("STORE_SCREEN $fileName ${width}x${height} ${out.length()}B -> ${out.absolutePath}")
+        return width to height
     }
 
     /** Parses the PNG IHDR width/height (big-endian uint32 at bytes 16..23). */
@@ -462,7 +473,10 @@ class StoreScreenScreenshotTest {
 
     companion object {
         // Panel default sizes from Main.kt / AndroidManifest metadata, at xhdpi
-        // (density 2.0 -> e.g. 1120x680dp renders 2240x1360 px).
+        // (density 2.0 -> e.g. 1120x680dp renders 2240x1360 px). The future
+        // writing frame deliberately uses the taller WRITING_FUTURE_QUALIFIERS
+        // capture host (see realWritingFutureDatePickerZh) while the empty
+        // writing frame keeps the production 1120x780dp tier.
         private const val DESK_QUALIFIERS = "w1120dp-h680dp-xhdpi"
         private const val DESK_AUTUMN_QUALIFIERS = "w1120dp-h680dp-xhdpi"
         // Production minimum desk window (Main.kt windowConstraints min 1040x640).
@@ -470,6 +484,12 @@ class StoreScreenScreenshotTest {
         private const val DESK_DEFAULT_WIDTH_MIN_HEIGHT_QUALIFIERS = "w1120dp-h640dp-xhdpi"
         private const val READER_QUALIFIERS = "w880dp-h1180dp-xhdpi"
         private const val WRITING_QUALIFIERS = "w1120dp-h780dp-xhdpi"
+        // The future-date writing frame needs a taller capture host (1120x1040dp)
+        // so the scrollable form shows the full 240dp body editor at scroll top
+        // above the fixed date block; xhdpi -> 2240x2080 px.
+        private const val WRITING_FUTURE_QUALIFIERS = "w1120dp-h1040dp-xhdpi"
+        private const val WRITING_FUTURE_WIDTH_PX = 2240
+        private const val WRITING_FUTURE_HEIGHT_PX = 2080
         // Locked-info Subwindow content width (LampTokens.SubwindowWidth ~480dp).
         private const val LOCKED_PANEL_QUALIFIERS = "w480dp-h760dp-xhdpi"
         // Settings Subwindow render tier (taller viewport so the replay entry

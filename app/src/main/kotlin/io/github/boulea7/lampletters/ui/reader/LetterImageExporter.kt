@@ -144,36 +144,42 @@ object LetterImageExporter {
 
             val height = maxOf(2200, (cursorY + BOTTOM_PAD).toInt())
             val bitmap = Bitmap.createBitmap(WIDTH_PX, height, Bitmap.Config.ARGB_8888)
-            val canvas = Canvas(bitmap)
-            canvas.drawColor(PAPER)
+            // Recycle on every exit path: a throw from drawing/compression (e.g.
+            // an extremely long letter or a graphics failure) must not leave the
+            // large ARGB bitmap waiting for GC during a long soak.
+            try {
+                val canvas = Canvas(bitmap)
+                canvas.drawColor(PAPER)
 
-            // Warm hairline frame (inset).
-            canvas.drawRect(40f, 40f, WIDTH_PX - 40f, height - 40f, borderPaint)
+                // Warm hairline frame (inset).
+                canvas.drawRect(40f, 40f, WIDTH_PX - 40f, height - 40f, borderPaint)
 
-            // ---- Draw (each StaticLayout is translated to its measured y) ---
-            var y = TOP_PAD.toFloat()
-            drawLayoutAt(canvas, titleLayout, SIDE_PAD.toFloat(), y)
-            y += titleLayout.height + 18f
-            canvas.drawRect(SIDE_PAD.toFloat(), y, SIDE_PAD + 120f, y + accentHeight, clayPaint)
-            y += accentHeight + 34f
+                // ---- Draw (each StaticLayout is translated to its measured y) ---
+                var y = TOP_PAD.toFloat()
+                drawLayoutAt(canvas, titleLayout, SIDE_PAD.toFloat(), y)
+                y += titleLayout.height + 18f
+                canvas.drawRect(SIDE_PAD.toFloat(), y, SIDE_PAD + 120f, y + accentHeight, clayPaint)
+                y += accentHeight + 34f
 
-            metaLayouts.forEach { layout ->
-                drawLayoutAt(canvas, layout, SIDE_PAD.toFloat(), y)
-                y += layout.height + 10f
+                metaLayouts.forEach { layout ->
+                    drawLayoutAt(canvas, layout, SIDE_PAD.toFloat(), y)
+                    y += layout.height + 10f
+                }
+                y += 26f
+
+                bodyLayouts.forEach { layout ->
+                    drawLayoutAt(canvas, layout, SIDE_PAD.toFloat(), y)
+                    y += layout.height + paragraphGap
+                }
+                y += 24f
+                drawLayoutAt(canvas, footerLayout, SIDE_PAD.toFloat(), y)
+
+                val out = ByteArrayOutputStream()
+                bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
+                return out.toByteArray()
+            } finally {
+                bitmap.recycle()
             }
-            y += 26f
-
-            bodyLayouts.forEach { layout ->
-                drawLayoutAt(canvas, layout, SIDE_PAD.toFloat(), y)
-                y += layout.height + paragraphGap
-            }
-            y += 24f
-            drawLayoutAt(canvas, footerLayout, SIDE_PAD.toFloat(), y)
-
-            val out = ByteArrayOutputStream()
-            bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
-            bitmap.recycle()
-            out.toByteArray()
         } catch (_: Throwable) {
             null
         }

@@ -60,11 +60,35 @@ object LetterLifecycle {
 class DueNotifier {
     private val notifiedDueIds = mutableSetOf<String>()
 
+    /** Number of letter ids currently remembered as reported-due. The set is
+     *  bounded by the live letter collection once [forget]/[prune] are wired
+     *  to deletion/clear-all; exposed so soak tests can assert the cap. */
+    val trackedCount: Int get() = notifiedDueIds.size
+
     fun check(letters: List<Letter>, nowEpochMs: Long): DueCheck {
         val due = LetterLifecycle.dueLetters(letters, nowEpochMs)
         val newlyDue = due.filter { it.id !in notifiedDueIds }
         notifiedDueIds.addAll(due.map { it.id })
         return DueCheck(due = due, newlyDue = newlyDue)
+    }
+
+    /**
+     * Drops the report memory for one letter that was deleted. Letter ids are
+     * unique (`u-<epochMs>-<rand4>` / stable seed ids), so a forgotten id can
+     * never become due again; without this the process-local set would retain
+     * stale ids for the whole process lifetime.
+     */
+    fun forget(letterId: String) {
+        notifiedDueIds.remove(letterId)
+    }
+
+    /**
+     * Reconciles the remembered ids against the live collection (e.g. after a
+     * bulk reload). Any id no longer present is pruned, keeping the set bounded
+     * by the current number of letters.
+     */
+    fun prune(activeIds: Collection<String>) {
+        notifiedDueIds.retainAll(activeIds.toHashSet())
     }
 
     fun reset() {

@@ -603,6 +603,8 @@ class LampLettersController {
     fun deleteUserLetter(letterId: String) {
         letters = letters.filterNot { it.id == letterId }
         readingStates = readingStates - letterId
+        // Keep the process-local due-report set bounded by live letters.
+        dueNotifier.forget(letterId)
         persistUserLetters()
         queuePersist("save-reading-states") { store?.saveReadingStates(readingStates) }
         showToast(copy.toastDeleted)
@@ -619,6 +621,8 @@ class LampLettersController {
         draftSaveJob?.cancel()
         readingSaveJob?.cancel()
         writingSealConfirm = false
+        // Every user id is gone; the due-report memory must not retain stale ids.
+        dueNotifier.reset()
         queuePersist("clear-user-data") { store?.clearUserData() }
         letters = letters
             .filter { it.kind == LetterKind.SEED_CLASSIC }

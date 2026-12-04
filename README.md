@@ -64,7 +64,9 @@ python3 -I -m unittest discover -s tools
 python3 tools/vibelab_check.py --apk app/build/outputs/apk/release/app-release-unsigned.apk
 ```
 
-当前 JVM 单元测试 113 个全部通过（领域规则、状态机、JSON 编解码与原子存储并发、导出文案中英、i18n 文案完整性、提交去重与清除竞态等 106 个纯 JVM 测试，外加 7 个 Roborazzi/Robolectric Compose 截图测试，含 `w1040dp-h640dp` 与 `w1120dp-h640dp` 两个生产最小窗复拍档）；Python 工具测试 61 项全部通过（VibeLab 规则 39 + 移植自 vibelab-starter `3c212da` 的单卡自动边距图标管线 22）；`tools/make_icon.py --check`（R1001 内切圆 alpha=255、卡片四周边距 PASS ≥12%）与 `vibelab_check.py` 均无 FAIL。
+当前 JVM 单元测试 122 个全部通过（113 个纯 JVM 测试：领域规则、状态机、JSON 编解码与原子存储并发、导出文案中英、i18n 文案完整性、提交去重与清除竞态，以及固定种子驱动 45 模拟分钟的 `SoakSimulationTest` 浸泡与 `DueNotifier` 集合边界回归；外加 9 个 Robolectric 测试：`screenshot/` 下 7 个 Roborazzi/Robolectric Compose 截图测试，含 `w1040dp-h640dp` 与 `w1120dp-h640dp` 两个生产最小窗复拍档，和 2 个 PNG 导出渲染/回收测试）；Python 工具测试 61 项全部通过（VibeLab 规则 39 + 移植自 vibelab-starter `3c212da` 的单卡自动边距图标管线 22）；`tools/make_icon.py --check`（R1001 内切圆 alpha=255、卡片四周边距 PASS ≥12%）与 `vibelab_check.py` 均无 FAIL。
+
+稳定性验收见 [`docs/SOAK_CHECKLIST.md`](docs/SOAK_CHECKLIST.md)：仓库内 `SoakSimulationTest` 以固定种子、16ms 假时钟帧驱动 45 模拟分钟（约 2300 个种子动作、会话开始/暂停/结束、语言切换、12 次持久化往返与冷启动重建、损坏恢复，断言状态机不变量、集合上限与往返相等，引擎墙钟 < 1s）；文档同时给出创作者本人在 PICO 头显上执行的 30 分钟真机浸泡协议（每 5 分钟操作与观察项、`dumpsys meminfo/gfxinfo/thermalservice` 命令、通过/失败标准与风险→代码位置映射表）。
 
 生成品牌图标与商店物料（需要 Pillow）：
 
@@ -115,10 +117,11 @@ app/src/main/kotlin/io/github/boulea7/lampletters/
     ├── writing/             # WritingScreen
     └── settings/            # SettingsPanel、LockedLetterPanel
 app/src/main/assets/         # NotoSerifSC OFL 字体、CC0 启封铃声、seed_letters.json
-app/src/test/kotlin/         # 106 个纯 JVM 单元测试 + screenshot/ 下 7 个 Roborazzi 截图测试
+app/src/test/kotlin/         # 113 个纯 JVM 单元测试（含 soak/SoakSimulationTest 45 分钟模拟）
+                             # + screenshot/ 下 7 个 Roborazzi 截图测试 + 2 个 Robolectric 导出测试
 tools/                       # vibelab_check、make_icon、make_poster、Python 工具测试、物料字体
 store/                       # 商店图标/海报/详情图与品牌源图
-docs/                        # SPEC.md、LETTER_SOURCES.md、VIBELAB_RULES.md
+docs/                        # SPEC.md、LETTER_SOURCES.md、VIBELAB_RULES.md、SOAK_CHECKLIST.md（30 分钟浸泡协议）
 ```
 
 ## 数据存储与隐私
@@ -137,7 +140,7 @@ docs/                        # SPEC.md、LETTER_SOURCES.md、VIBELAB_RULES.md
 - 代码：[MIT License](LICENSE)，Copyright (c) 2026 Boulea7。
 - 字体、CC0 铃声、图标与物料来源/许可：[`ASSET_CREDITS.md`](ASSET_CREDITS.md)。
 - 三封内置书信的逐字文本、版本与公有领域依据：[`docs/LETTER_SOURCES.md`](docs/LETTER_SOURCES.md)。
-- 产品与验收规格：[`docs/SPEC.md`](docs/SPEC.md)；Vibe Lab 提交规则：[`docs/VIBELAB_RULES.md`](docs/VIBELAB_RULES.md)。
+- 产品与验收规格：[`docs/SPEC.md`](docs/SPEC.md)；Vibe Lab 提交规则：[`docs/VIBELAB_RULES.md`](docs/VIBELAB_RULES.md)；30 分钟浸泡协议与风险审计：[`docs/SOAK_CHECKLIST.md`](docs/SOAK_CHECKLIST.md)。
 - 提交 Vibe Lab / Space Program 时，网页表单需锁定完整 40 位 Commit SHA（`git rev-parse HEAD`）；`vibelab.yaml` 的 `repo_url` 指向公开仓库 `https://github.com/Boulea7/lamp-letters-xr`。
 
 ---

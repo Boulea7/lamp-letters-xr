@@ -26,20 +26,34 @@ import io.github.boulea7.lampletters.tokens.SeasonTheme
 /**
  * Horizontal anchor of the lamp group as a fraction of the stage width.
  *
- * Review F3 rework: the old anchor 0.585w with the shade at 0.34h put the
- * bronze shade ~85% behind the middle envelope card (card row top ~0.21h), so
- * the product protagonist degenerated into a stray black rod. The anchor moved
- * right to 0.62w (still left of the fixed 308dp control rail at every supported
- * width: shade right edge ~0.66w at 1040dp vs rail left ~0.68w) and the shade
- * moved up to [LAMP_SHADE_Y_FRACTION] so the shade + halo sit in the wall band
- * just above the card row. The shade/halo are additionally re-drawn by
- * [DeskLampFront] ABOVE the cards; the arms/base/light cone stay in this scene
- * behind the glass.
+ * Glass review P1-1 rework (the glass-only upgrade point this round): the old
+ * anchor 0.62w put the lamp arm/joint straight through the third peek envelope
+ * card and its terracotta Open CTA fragment — visible in both the main poster
+ * frame and detail-1. The anchor moved right to 0.76w. Geometry at the two
+ * supported desk tiers (WindowPadding 24dp each side, 20dp shelf/rail gap,
+ * fixed 308dp right rail): the bookshelf viewport right edge is ~768dp
+ * (0.686w) at 1120dp and ~688dp (0.662w) at 1040dp; the lamp base/shade left
+ * edge at (anchor - 0.055w) is then ~790dp / ~733dp — outside the shelf
+ * viewport and behind the right control rail (rail starts x>=788dp /
+ * x>=708dp). The arm/joint at x>=0.725w no longer crosses the third card's
+ * text or CTA. The shade stays in the wall band at
+ * [LAMP_SHADE_Y_FRACTION]; the shade/halo are additionally re-drawn by
+ * [DeskLampFront] ABOVE the cards; the arms/base/light cone stay in this
+ * scene behind the glass.
  */
-private const val LAMP_ANCHOR_X_FRACTION = 0.62f
+private const val LAMP_ANCHOR_X_FRACTION = 0.76f
 
-/** Shade top as a fraction of stage height (card row top is ~0.20-0.22h). */
-private const val LAMP_SHADE_Y_FRACTION = 0.155f
+/**
+ * Shade top as a fraction of stage height (card row top is ~0.20-0.22h).
+ *
+ * Glass P1-1 follow-up: after the anchor moved to [LAMP_ANCHOR_X_FRACTION],
+ * the front shade (drawn above the foreground rail) still touched the right
+ * rail card's title glyphs at the 1120dp tier (title ink ~133-151dp while
+ * the shade body spanned ~106-155dp at 0.155). Raising to 0.125 lifts the
+ * shade body to ~85-136dp so its bottom clears the title band on both the
+ * 1120x680 and 1040x640 tiers; the re-rendered crops are the acceptance.
+ */
+private const val LAMP_SHADE_Y_FRACTION = 0.125f
 
 /**
  * The lamp-lit desk stage for the main window, drawn entirely with Compose

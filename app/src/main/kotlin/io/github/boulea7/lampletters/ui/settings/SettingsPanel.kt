@@ -17,6 +17,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.pico.spatial.ui.design.Icon
 import com.pico.spatial.ui.design.Switch
@@ -209,13 +211,18 @@ private fun SettingsMainContent(
                 fontSize = LampTokens.MetaSize,
                 color = LampTokens.Ink2,
                 maxLines = 1,
+                modifier = Modifier.weight(1f),
+                textAlign = TextAlign.Start,
+                overflow = TextOverflow.Ellipsis,
             )
             Text(
                 copy.tempNeutralEnd,
                 fontSize = LampTokens.MetaSize,
                 color = LampTokens.Ink2,
                 maxLines = 1,
-                textAlign = androidx.compose.ui.text.style.TextAlign.End,
+                modifier = Modifier.weight(1f),
+                textAlign = TextAlign.End,
+                overflow = TextOverflow.Ellipsis,
             )
         }
     }

@@ -30,6 +30,7 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -43,6 +44,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -55,6 +61,8 @@ import com.pico.spatial.ui.design.icons.filled.Bulb
 import com.pico.spatial.ui.design.icons.filled.Gear
 import com.pico.spatial.ui.design.icons.filled.VolumeLoud
 import com.pico.spatial.ui.design.icons.filled.VolumeNone
+import com.pico.spatial.ui.design.icons.outlined.ArrowLeft
+import com.pico.spatial.ui.design.icons.outlined.ArrowRight
 import com.pico.spatial.ui.design.icons.outlined.Edit
 import com.pico.spatial.ui.design.icons.outlined.Eye
 import com.pico.spatial.ui.design.windows.Subwindow
@@ -66,6 +74,7 @@ import com.pico.spatial.ui.foundation.window.AugmentContentAlignment
 import com.pico.spatial.ui.platform.ViewPoint
 import com.pico.spatial.ui.platform.containers.LocalSpatialNavigator
 import io.github.boulea7.lampletters.core.model.Letter
+import io.github.boulea7.lampletters.core.model.LocaleTag
 import io.github.boulea7.lampletters.core.model.Season
 import io.github.boulea7.lampletters.core.rules.RhythmConstants
 import io.github.boulea7.lampletters.core.stats.LetterStatisticsCalculator
@@ -89,6 +98,7 @@ import io.github.boulea7.lampletters.ui.common.SeasonIcon
 import io.github.boulea7.lampletters.ui.settings.LockedLetterPanel
 import io.github.boulea7.lampletters.ui.settings.SettingsPanel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
 /**
@@ -201,6 +211,12 @@ fun MainDeskScreen(controller: LampLettersController, rootModifier: Modifier = M
                 if (mainModalOpen()) return@DeskForegroundContent
                 feedback.select()
                 controller.openLockedInfo(letter.id)
+            },
+            onCycleSeason = {
+                if (!mainModalOpen()) {
+                    feedback.select()
+                    controller.cycleSeason()
+                }
             },
         )
 
@@ -411,6 +427,7 @@ internal fun DeskForegroundContent(
     stats: io.github.boulea7.lampletters.core.stats.LetterStatistics,
     onOpenLetter: (Letter) -> Unit,
     onLockedDetails: (Letter) -> Unit,
+    onCycleSeason: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val settings = controller.settings
@@ -425,6 +442,7 @@ internal fun DeskForegroundContent(
             season = season,
             locale = settings.locale,
             reduceTransparency = settings.reduceTransparency,
+            onCycleSeason = onCycleSeason,
         )
 
         Row(
@@ -511,6 +529,8 @@ private val SHELF_PEEK_WIDTH = 64.dp
  * gradient DstIn mask instead of being hard-clipped with half glyphs.
  */
 private val SHELF_EDGE_FADE_WIDTH = 64.dp
+/** Wider edge dissolve for English peek cards (Glass P2-10: Latin fragments). */
+private val EN_SHELF_EDGE_FADE_WIDTH = 88.dp
 
 /**
  * Adaptive envelope shelf (review F1): the old fixed 300dp cards + 20dp gaps
@@ -535,7 +555,7 @@ private val SHELF_EDGE_FADE_WIDTH = 64.dp
 private fun EnvelopeShelfRow(
     presentations: List<io.github.boulea7.lampletters.core.state.CardPresentation>,
     copy: LampCopy,
-    locale: io.github.boulea7.lampletters.core.model.LocaleTag,
+    locale: LocaleTag,
     reduceMotion: Boolean,
     opaqueSurfaces: Boolean,
     listState: LazyListState,
@@ -543,6 +563,7 @@ private fun EnvelopeShelfRow(
     onOpenLetter: (Letter) -> Unit,
     onLockedDetails: (Letter) -> Unit,
 ) {
+    val scope = rememberCoroutineScope()
     BoxWithConstraints(
         modifier = modifier.fillMaxWidth(),
     ) {
@@ -555,6 +576,10 @@ private fun EnvelopeShelfRow(
                 SHELF_GAP * 2 -
                 SHELF_PEEK_WIDTH
             ) / 2
+        // Glass P2-10: in English the peeking card's Latin fragments are wider
+        // and the 64dp fade band left word fragments half-visible; widen the
+        // dissolve band for EN only (CJK glyphs fit the default band).
+        val fadeWidth = if (locale == LocaleTag.EN_US) EN_SHELF_EDGE_FADE_WIDTH else SHELF_EDGE_FADE_WIDTH
         // Edge masks follow the scroll position: the end (right in LTR) edge
         // fades while another card is peeking ahead; the start (left in LTR)
         // edge only fades after the row has scrolled away from its first item,
@@ -566,7 +591,7 @@ private fun EnvelopeShelfRow(
             modifier = Modifier
                 .fillMaxSize()
                 .shelfEdgeFadeMask(
-                    fadeWidth = SHELF_EDGE_FADE_WIDTH,
+                    fadeWidth = fadeWidth,
                     fadeAtStart = fadeAtStart,
                     fadeAtEnd = fadeAtEnd,
                 ),
@@ -588,6 +613,60 @@ private fun EnvelopeShelfRow(
                     modifier = Modifier.width(cardWidth),
                 )
             }
+        }
+
+        // Tap/keyboard page arrows (interaction U1/问题1): the shelf is fully
+        // navigable without a drag. They are PICO IconButtons with the same
+        // glass circle treatment as the capsule audio button; disabled at the
+        // ends of the sequence. The mask above only dissolves LazyRow pixels, so
+        // these overlays stay fully opaque and clickable.
+        IconButton(
+            onClick = {
+                val target = (listState.firstVisibleItemIndex - 1)
+                    .coerceIn(0, presentations.lastIndex)
+                scope.launch { listState.animateScrollToItem(target) }
+            },
+            modifier = Modifier
+                .align(Alignment.CenterStart)
+                .padding(start = 8.dp)
+                .lampHitTarget(),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = LampTokens.GlassChromeStrong,
+                contentColor = LampTokens.Ink1,
+            ),
+            shape = CircleShape,
+            enabled = listState.canScrollBackward,
+        ) {
+            Icon(
+                imageVector = PicoIcons.Outlined.ArrowLeft,
+                contentDescription = copy.shelfScrollPrevCd,
+                tint = LampTokens.Ink1,
+                modifier = Modifier.size(24.dp),
+            )
+        }
+        IconButton(
+            onClick = {
+                val target = (listState.firstVisibleItemIndex + 1)
+                    .coerceIn(0, presentations.lastIndex)
+                scope.launch { listState.animateScrollToItem(target) }
+            },
+            modifier = Modifier
+                .align(Alignment.CenterEnd)
+                .padding(end = 8.dp)
+                .lampHitTarget(),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = LampTokens.GlassChromeStrong,
+                contentColor = LampTokens.Ink1,
+            ),
+            shape = CircleShape,
+            enabled = listState.canScrollForward,
+        ) {
+            Icon(
+                imageVector = PicoIcons.Outlined.ArrowRight,
+                contentDescription = copy.shelfScrollNextCd,
+                tint = LampTokens.Ink1,
+                modifier = Modifier.size(24.dp),
+            )
         }
     }
 }
@@ -651,8 +730,10 @@ private fun Modifier.shelfEdgeFadeMask(
 
 /**
  * Shelf footer: the gaze/pinch teaching hint in a warm glass pill (review F6:
- * bare Ink2 text on the brown desk measured only ~2.2:1) plus page dots that
- * track the LazyRow position and signal the remaining cards (review F1).
+ * bare Ink2 text on the brown desk measured only ~2.2:1) plus the swipe/dot
+ * navigation teaching line (glass P1 round) and page dots that track the
+ * LazyRow position, are themselves tappable (interaction U1) and signal the
+ * remaining cards (review F1).
  */
 @Composable
 private fun ShelfFooterRow(
@@ -683,15 +764,28 @@ private fun ShelfFooterRow(
                 tint = LampTokens.Ink2,
                 modifier = Modifier.size(18.dp),
             )
-            Text(
-                text = copy.dwellHint,
-                fontSize = LampTokens.MetaSize,
-                fontWeight = LampTokens.BodyWeight,
-                color = LampTokens.Ink1,
-            )
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    text = copy.dwellHint,
+                    fontSize = LampTokens.MetaSize,
+                    fontWeight = LampTokens.BodyWeight,
+                    color = LampTokens.Ink1,
+                )
+                Text(
+                    text = copy.shelfSwipeHint,
+                    fontSize = LampTokens.MetaSize,
+                    fontWeight = LampTokens.BodyWeight,
+                    color = LampTokens.Ink2,
+                )
+            }
         }
         if (presentationCount > 1) {
-            ShelfPageDots(count = presentationCount, listState = listState, opaque = opaque)
+            ShelfPageDots(
+                count = presentationCount,
+                listState = listState,
+                opaque = opaque,
+                copy = copy,
+            )
         }
     }
 }
@@ -701,7 +795,9 @@ private fun ShelfPageDots(
     count: Int,
     listState: LazyListState,
     opaque: Boolean,
+    copy: LampCopy,
 ) {
+    val scope = rememberCoroutineScope()
     val activeIndex by remember {
         derivedStateOf { listState.firstVisibleItemIndex.coerceIn(0, (count - 1).coerceAtLeast(0)) }
     }
@@ -718,20 +814,38 @@ private fun ShelfPageDots(
     ) {
         repeat(count) { index ->
             val active = index == activeIndex
+            // 40dp tap box around each visual dot (not lampHitTarget's 60dp:
+            // N letters would blow the page-dot capsule width). The semantics
+            // label names the letter; tapping animates the shelf to that page.
             Box(
                 modifier = Modifier
-                    .then(
-                        if (active) {
-                            Modifier
-                                .width(16.dp)
-                                .height(8.dp)
-                        } else {
-                            Modifier.size(8.dp)
+                    .size(40.dp)
+                    .semantics {
+                        contentDescription = copy.shelfPageLabel(index + 1)
+                    }
+                    .clickable(
+                        role = Role.Button,
+                        onClick = {
+                            scope.launch { listState.animateScrollToItem(index) }
                         },
-                    )
-                    .clip(CircleShape)
-                    .background(if (active) LampTokens.Accent else Color(0x595E5240)),
-            )
+                    ),
+                contentAlignment = Alignment.Center,
+            ) {
+                Box(
+                    modifier = Modifier
+                        .then(
+                            if (active) {
+                                Modifier
+                                    .width(16.dp)
+                                    .height(8.dp)
+                            } else {
+                                Modifier.size(8.dp)
+                            },
+                        )
+                        .clip(CircleShape)
+                        .background(if (active) LampTokens.Accent else Color(0x595E5240)),
+                )
+            }
         }
     }
 }
@@ -742,6 +856,7 @@ private fun DeskHeader(
     season: SeasonTheme,
     locale: io.github.boulea7.lampletters.core.model.LocaleTag,
     reduceTransparency: Boolean,
+    onCycleSeason: () -> Unit,
 ) {
     Row(
         modifier = Modifier.fillMaxWidth(),
@@ -767,12 +882,21 @@ private fun DeskHeader(
                 color = LampTokens.Ink2,
             )
         }
+        // Season chip is a real cycle control (onboarding finding 8 / interaction
+        // finding 12): the capsule season button was the only cycle path and the
+        // header chip looked like a static label. The merged semantics already
+        // announce the season label; an explicit content description is wired by
+        // the unified semantics pass.
         Row(
-            modifier = Modifier.lampGlassSurface(
-                shape = RoundedCornerShape(LampTokens.RadiusPill),
-                fill = LampTokens.GlassCard,
-                opaque = reduceTransparency,
-            ).padding(horizontal = 18.dp, vertical = 10.dp),
+            modifier = Modifier
+                .lampHitTarget()
+                .clickable(role = Role.Button, onClick = onCycleSeason)
+                .lampGlassSurface(
+                    shape = RoundedCornerShape(LampTokens.RadiusPill),
+                    fill = LampTokens.GlassCard,
+                    opaque = reduceTransparency,
+                )
+                .padding(horizontal = 18.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
@@ -835,7 +959,9 @@ private fun LampControlCard(controller: LampLettersController, copy: LampCopy) {
         )
         // F9: short endpoint labels with wrapping protection so the two ends
         // never touch in the 268dp content width of the 308dp rail (and under
-        // larger system font scales / longer locales).
+        // larger system font scales / longer locales). Glass P2-4: the English
+        // endpoints were long enough to leave almost no margin; each end now
+        // owns half the row with ellipsis as the last-resort guard.
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -845,13 +971,18 @@ private fun LampControlCard(controller: LampLettersController, copy: LampCopy) {
                 fontSize = LampTokens.MetaSize,
                 color = LampTokens.Ink2,
                 maxLines = 1,
+                modifier = Modifier.weight(1f),
+                textAlign = TextAlign.Start,
+                overflow = TextOverflow.Ellipsis,
             )
             Text(
                 text = copy.tempNeutralEnd,
                 fontSize = LampTokens.MetaSize,
                 color = LampTokens.Ink2,
                 maxLines = 1,
-                textAlign = androidx.compose.ui.text.style.TextAlign.End,
+                modifier = Modifier.weight(1f),
+                textAlign = TextAlign.End,
+                overflow = TextOverflow.Ellipsis,
             )
         }
     }
@@ -918,7 +1049,9 @@ private fun StatBlock(value: Int, label: String) {
             text = label,
             fontSize = LampTokens.MetaSize,
             fontWeight = LampTokens.BodyWeight,
-            color = LampTokens.Ink3,
+            // Glass P1-2: Ink3 #6B6354 measured ~4.25:1 on the sampled stat
+            // card paper #E2D9CD; Ink2 #4C463C is ~6.7:1 (LampTokenContrastTest).
+            color = LampTokens.Ink2,
         )
     }
 }

@@ -45,6 +45,8 @@ import java.io.FileInputStream
  *   real-desk-default-zh.png   desk 1120x680dp, default AUTO season (winter in
  *                              December), 3 seed envelopes + sealed future card
  *   real-desk-autumn-zh.png    same desk with the Autumn season theme
+ *   real-desk-spring-zh.png    same desk with the Spring season theme (glass P3-13)
+ *   real-desk-summer-zh.png    same desk with the Summer season theme (glass P3-13)
  *   real-desk-en.png           English locale of the desk window
  *   real-reader-zh.png         opened 傅雷 letter with serif body + source card
  *   real-writing-future-zh.png writing desk in FUTURE segment with date picker
@@ -74,6 +76,24 @@ class StoreScreenScreenshotTest {
     fun realDeskOtherSeasonAutumnZh() {
         val controller = StoreScreenFixtures.deskController(LocaleTag.ZH_CN, Season.AUTUMN)
         captureStorePng("real-desk-autumn-zh.png") { DeskCaptureHost(controller) }
+    }
+
+    // Glass P3-13 coverage: the Spring and Summer seasonal themes must have
+    // committed store frames too (the review only had Autumn besides the
+    // December AUTO/winter default), so the season chip cycle is evidenced for
+    // all four seasons.
+    @Test
+    @Config(qualifiers = DESK_QUALIFIERS, application = Application::class)
+    fun realDeskSpringZh() {
+        val controller = StoreScreenFixtures.deskController(LocaleTag.ZH_CN, Season.SPRING)
+        captureStorePng("real-desk-spring-zh.png") { DeskCaptureHost(controller) }
+    }
+
+    @Test
+    @Config(qualifiers = DESK_QUALIFIERS, application = Application::class)
+    fun realDeskSummerZh() {
+        val controller = StoreScreenFixtures.deskController(LocaleTag.ZH_CN, Season.SUMMER)
+        captureStorePng("real-desk-summer-zh.png") { DeskCaptureHost(controller) }
     }
 
     @Test
@@ -218,6 +238,7 @@ class StoreScreenScreenshotTest {
                 stats = stats,
                 onOpenLetter = { },
                 onLockedDetails = { },
+                onCycleSeason = { },
             )
             // Hero lamp shade/halo layer above the cards (same as production).
             DeskLampFront(

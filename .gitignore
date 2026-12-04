@@ -3,6 +3,7 @@
 build/
 app/build/
 local.properties
+.kotlin/
 .idea/
 *.iml
 .cxx/

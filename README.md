@@ -16,7 +16,7 @@
 
 ![写信台：普通信/未来信、日期选择与封存确认](store/detail-3.jpg)
 
-> 上图的宽海报与 `store/detail-1..3.jpg` 由 `tools/make_poster.py` 合成：底图是 Roborazzi/Robolectric 在 JVM 上渲染的应用真实 Compose 界面（`store/screens/real-*.png`，共 10 张：7 张海报/detail 管线帧 + 3 张「预览到期」动线证据帧，可用 `:app:recordStoreScreens` 复现，流程见 [`store/README.md`](store/README.md)），脚本再用 Pillow 与随仓 OFL 字体排版标题和说明。台灯+信封品牌标志源图 `store/source/icon-source-1024.png` 则由 `tools/make_lamp_assets.py` 用 Pillow 程序化绘制，图标与 R1001 三层图标由 `tools/make_icon.py` 从该源图生成。上架前可按 [`store/README.md`](store/README.md) 的「Real-headset captures」流程，用真机 2560×1440 截图经 `make_poster.py --desk/--reader/--writing` 替换 `store/detail-*.jpg`。
+> 上图的宽海报与 `store/detail-1..3.jpg` 由 `tools/make_poster.py` 合成：底图是 Roborazzi/Robolectric 在 JVM 上渲染的应用真实 Compose 界面（`store/screens/real-*.png`，共 15 张：5 张书桌档（默认冬/秋/春/夏/英文 + 1040 与 1120 最小窗两档）、3 张阅读窗（中文傅雷帧采用 26sp/2.0 舒适档、未来信中英横幅）、2 张写信台（未来信日期快捷档、空正文首帧）、2 张首启引导卡（中英 A 案文案与卡内语言切换）、1 张锁定面板「预览到期」证据帧，可用 `:app:recordStoreScreens` 复现，流程见 [`store/README.md`](store/README.md)），脚本再用 Pillow 与随仓 OFL 字体排版标题和说明。台灯+信封品牌标志源图 `store/source/icon-source-1024.png` 则由 `tools/make_lamp_assets.py` 用 Pillow 程序化绘制，图标与 R1001 三层图标由 `tools/make_icon.py` 从该源图生成。上架前可按 [`store/README.md`](store/README.md) 的「Real-headset captures」流程，用真机 2560×1440 截图经 `make_poster.py --desk/--reader/--writing` 替换 `store/detail-*.jpg`。
 
 ## 核心体验与操作
 
@@ -26,11 +26,13 @@
 | 查看封存中的未来信 | 点「详情 / Details」打开右侧锁定信息面板，查看倒计时与设定启封日；面板内「预览到期效果 / Preview due」是评审演示入口，仅在本进程内存中模拟到期（不改正文与锁数据，重启恢复锁定），可在 30 秒内走完到期→启封；真实到期后卡片自动变为可启封并播放到期提示 |
 | 阅读未来信 | 未来信（真实到期或预览路径）打开后，阅读窗顶部显示陶土色「时间锁已开启 · 来自过去的信」仪式横幅：写信日、约定启封日与相隔天数（中英双份日期格式） |
 | 再次打开已读信 | 关闭阅读窗后点同一张已读卡片（或其「启封」按钮/注视）可再次打开；卡片级 `OpenCoalescer` 只合并 600ms 内的同爆发重复触发，不会像一次性布尔那样永久闩锁 |
-| 阅读 | 独立信纸窗：A−/A+ 调字号、行距−/＋ 调行距（到达边界按钮禁用），滚动位置记忆；「导出文本 / 导出图片 / 关闭」 |
-| 写信 | 写信台分段切换「普通信件 / 写给未来的自己」；标题、收件人可留空；正文为空时主按钮置灰并显示原因；未来信可选明天起的日期（前一天/后一天/一年后） |
+| 浏览信匣 | 书桌信匣可左右滑动，也可点底部页点（每个圆点有 40dp 语义点击盒与「第 n 封信」标签）或信匣两侧圆形箭头逐页滚动；页脚双行提示滑动/点圆点教学；右缘灯组已避让第三张 peek 卡 |
+| 阅读 | 独立信纸窗：A−/A+ 调字号、行距−/＋ 调行距（到达边界按钮禁用），滚动位置记忆；底部工具条含「上一封信 / 下一封信」圆形箭头（按书桌可启封序列启用）与「导出文本 / 导出图片」；关闭统一走左上「‹ 关闭」或系统返回/B-Y |
+| 写信 | 写信台分段切换「普通信件 / 写给未来的自己」；标题、收件人可留空；正文为空时主按钮置灰，红色「请先写下正文」仅在正文失焦或尝试提交后出现；未来信可选明天起的日期（前一天/后一天/一年后，或「一周后 / 一月后 / 三月后」今天锚定快捷档），日期轴整行居中 |
+| 首启引导 | 引导卡为 A 案长文案（中英），含品牌句与卡内「中文 / English」切换；「开始读信 / Start reading」完成引导并直接打开书桌上第一封可读信 |
 | 封存确认 | 「封入信封」弹出二次确认；确认有重复提交防护（UI 标志 + 控制器内容时间窗去重 + 串行写队列）；返回键先关闭确认框 |
 | 数据管理 | 设置 →「清除我的全部信件」需二次确认；锁定信面板可删除未到期信；清除后内置三封经典书信保留 |
-| 主题与灯光 | 底部胶囊循环 自动/春/夏/秋/冬；设置面板可精确调亮度、色温、字号、行距与各开关 |
+| 主题与灯光 | 底部胶囊与页眉右侧季节芯片均可点击循环 自动/春/夏/秋/冬（芯片带 ≥60dp 热区与 Button 语义）；设置面板可精确调亮度、色温、字号、行距与各开关；书桌灯组锚点与灯罩高度已避让信匣第三张 peek 卡与右栏标题 |
 | 返回 | 主窗弹层（确认框/引导/设置/锁定面板）由手柄 B-Y 或系统返回逐层关闭；读者窗、写信台窗内的返回（Compose BackHandler 与 Activity OnBackInvoked 路由）先关本窗，根层才退出 Activity |
 
 三个空间窗口（书桌主窗 1120×680dp 最小 1040×640、信纸窗 880×1180dp 最小 760×1000、写信台 1120×780dp 最小 1000×700）与设置/锁定 Subwindow 共享同一个进程内 `LampLettersController`，状态与持久化实时同步。
@@ -66,7 +68,7 @@ python3 -I -m unittest discover -s tools
 python3 tools/vibelab_check.py --apk app/build/outputs/apk/release/app-release-unsigned.apk
 ```
 
-当前 JVM 单元测试 141 个全部通过（129 个纯 JVM 测试：领域规则、状态机、JSON 编解码与原子存储并发、导出文案中英、i18n 文案完整性、提交去重与清除竞态，固定种子驱动 45 模拟分钟的 `SoakSimulationTest` 浸泡与 `DueNotifier` 集合边界回归，以及 P1 预览到期控制器/横幅/日期 helper 与 P2 `OpenCoalescer` 时间窗合并、重复开信契约回归；外加 12 个 Robolectric 测试：`screenshot/` 下 10 个 Roborazzi/Robolectric Compose 截图测试，含 `w1040dp-h640dp` 与 `w1120dp-h640dp` 两个生产最小窗复拍档和 P1 锁定面板/未来信横幅中英 3 帧，和 2 个 PNG 导出渲染/回收测试）；Python 工具测试 61 项全部通过（VibeLab 规则 39 + 移植自 vibelab-starter `3c212da` 的单卡自动边距图标管线 22）；`tools/make_icon.py --check`（R1001 内切圆 alpha=255、卡片四周边距 PASS ≥12%）与 `vibelab_check.py` 均无 FAIL。
+当前 JVM 单元测试 152 个全部通过（133 个纯 JVM 测试：领域规则、状态机、JSON 编解码与原子存储并发、导出文案中英、i18n 文案完整性与引导 A 案断言、提交去重与清除竞态、日期快捷档与阅读连续序列，固定种子驱动 45 模拟分钟的 `SoakSimulationTest` 浸泡与 `DueNotifier` 集合边界回归，以及 P1 预览到期控制器/横幅/日期 helper 与 P2 `OpenCoalescer` 时间窗合并、重复开信契约回归；外加 19 个 Robolectric 测试：`screenshot/` 下 15 个 Roborazzi/Robolectric Compose 截图测试（15 张 `store/screens/real-*.png`，含 `w1040dp-h640dp` 与 `w1120dp-h640dp` 两个生产最小窗复拍档、春夏秋冬书桌帧、首启引导中英卡、空正文写信首帧、P1 锁定面板/未来信横幅中英 3 帧与 26sp/2.0 阅读帧）、2 个 WCAG 令牌对比度测试与 2 个 PNG 导出渲染/回收测试）；Python 工具测试 61 项全部通过（VibeLab 规则 39 + 移植自 vibelab-starter `3c212da` 的单卡自动边距图标管线 22）；`tools/make_icon.py --check`（R1001 内切圆 alpha=255、卡片四周边距 PASS ≥12%）与 `vibelab_check.py` 均无 FAIL；`spatial-lint --strict` 为 FAIL 0 error（仅余 2 条既有 warning：确认框遮罩 CE-010 与品牌源图 10sp CE-002）。
 
 稳定性验收见 [`docs/SOAK_CHECKLIST.md`](docs/SOAK_CHECKLIST.md)：仓库内 `SoakSimulationTest` 以固定种子、16ms 假时钟帧驱动 45 模拟分钟（约 2300 个种子动作、会话开始/暂停/结束、语言切换、12 次持久化往返与冷启动重建、损坏恢复，断言状态机不变量、集合上限与往返相等，引擎墙钟 < 1s）；文档同时给出创作者本人在 PICO 头显上执行的 30 分钟真机浸泡协议（每 5 分钟操作与观察项、`dumpsys meminfo/gfxinfo/thermalservice` 命令、通过/失败标准与风险→代码位置映射表）。
 
@@ -119,8 +121,8 @@ app/src/main/kotlin/io/github/boulea7/lampletters/
     ├── writing/             # WritingScreen
     └── settings/            # SettingsPanel、LockedLetterPanel
 app/src/main/assets/         # NotoSerifSC OFL 字体、CC0 启封铃声、seed_letters.json
-app/src/test/kotlin/         # 129 个纯 JVM 单元测试（含 soak/SoakSimulationTest 45 分钟模拟、预览到期与 OpenCoalescer 回归）
-                             # + screenshot/ 下 10 个 Roborazzi 截图测试 + 2 个 Robolectric 导出测试
+app/src/test/kotlin/         # 133 个纯 JVM 单元测试（含 soak/SoakSimulationTest 45 分钟模拟、预览到期、OpenCoalescer、日期快捷档与阅读序列回归）
+                             # + screenshot/ 下 15 个 Roborazzi 截图测试 + tokens/ 2 个对比度测试 + 2 个 Robolectric 导出测试
 tools/                       # vibelab_check、make_icon、make_poster、Python 工具测试、物料字体
 store/                       # 商店图标/海报/详情图与品牌源图
 docs/                        # SPEC.md、LETTER_SOURCES.md、VIBELAB_RULES.md、SOAK_CHECKLIST.md（30 分钟浸泡协议）

@@ -25,6 +25,7 @@ import io.github.boulea7.lampletters.ui.desk.DeskCapsule
 import io.github.boulea7.lampletters.ui.desk.DeskForegroundContent
 import io.github.boulea7.lampletters.ui.desk.DeskLampFront
 import io.github.boulea7.lampletters.ui.desk.DeskScene
+import io.github.boulea7.lampletters.ui.desk.OnboardingCard
 import io.github.boulea7.lampletters.ui.reader.ReaderContent
 import io.github.boulea7.lampletters.ui.settings.LockedLetterPanel
 import io.github.boulea7.lampletters.ui.writing.WritingDeskContent
@@ -53,6 +54,9 @@ import java.io.FileInputStream
  *   real-locked-preview-zh.png locked future panel with the「预览到期效果」entry
  *   real-reader-future-zh.png  opened preview-due future letter + ritual banner (zh)
  *   real-reader-future-en.png   same future-letter banner in English
+ *   real-onboarding-zh.png     first-launch A-case coach card (zh): brand tagline,
+ *                              long teaching copy, in-card 中文/English switch, 开始读信
+ *   real-onboarding-en.png     same coach card in English (long copy scrolls)
  *
  * The Spatial SDK panel/scene hosts (`Augment`, `Subwindow`, window containers,
  * spatial navigator/haptics locals) are intentionally not rendered: the tests
@@ -94,6 +98,41 @@ class StoreScreenScreenshotTest {
     fun realDeskSummerZh() {
         val controller = StoreScreenFixtures.deskController(LocaleTag.ZH_CN, Season.SUMMER)
         captureStorePng("real-desk-summer-zh.png") { DeskCaptureHost(controller) }
+    }
+
+    // Onboarding §5.1 A-case: render the real coach card directly with the
+    // exact five replaced copy keys and the in-card locale switch (zh + en).
+    // The card is internal like the other content hosts; onStart/onLocaleChange
+    // are no-ops in the harness (the production wiring is covered by the
+    // controller/MainDesk compile and the parity assertions).
+    @Test
+    @Config(qualifiers = DESK_QUALIFIERS, application = Application::class)
+    fun realOnboardingZh() {
+        val copy = LampStrings.forLocale(LocaleTag.ZH_CN)
+        captureStorePng("real-onboarding-zh.png") {
+            OnboardingCard(
+                copy = copy,
+                opaque = false,
+                locale = LocaleTag.ZH_CN,
+                onLocaleChange = { },
+                onStart = { },
+            )
+        }
+    }
+
+    @Test
+    @Config(qualifiers = DESK_QUALIFIERS, application = Application::class)
+    fun realOnboardingEn() {
+        val copy = LampStrings.forLocale(LocaleTag.EN_US)
+        captureStorePng("real-onboarding-en.png") {
+            OnboardingCard(
+                copy = copy,
+                opaque = false,
+                locale = LocaleTag.EN_US,
+                onLocaleChange = { },
+                onStart = { },
+            )
+        }
     }
 
     @Test

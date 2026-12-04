@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -24,6 +25,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
@@ -286,9 +288,17 @@ fun MainDeskScreen(controller: LampLettersController, rootModifier: Modifier = M
             OnboardingCard(
                 copy = copy,
                 opaque = settings.reduceTransparency,
+                locale = settings.locale,
+                onLocaleChange = { controller.setLocale(it) },
                 onStart = {
                     feedback.select()
+                    // completeOnboarding() clears onboardingVisible synchronously,
+                    // so the mainModalOpen() gate inside openLetter() passes.
                     controller.completeOnboarding()
+                    // A-case onboarding 问题1/18:「开始读信」goes straight to the
+                    // first openable letter (the first bundled classic on a fresh
+                    // install) instead of only dismissing the card.
+                    controller.deskPresentations().firstOrNull()?.letter?.let { openLetter(it) }
                 },
             )
         }
@@ -1130,11 +1140,17 @@ internal fun DeskCapsule(
 }
 
 @Composable
-private fun OnboardingCard(copy: LampCopy, opaque: Boolean, onStart: () -> Unit) {
+internal fun OnboardingCard(
+    copy: LampCopy,
+    opaque: Boolean,
+    locale: LocaleTag,
+    onLocaleChange: (LocaleTag) -> Unit,
+    onStart: () -> Unit,
+) {
     val scrimInteraction = remember { MutableInteractionSource() }
     Box(modifier = Modifier.fillMaxSize()) {
         // Consume background input so the Augment capsule and desk controls
-        // behind the first-launch card cannot be activated before Begin.
+        // behind the first-launch card cannot be activated before Start.
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -1142,6 +1158,7 @@ private fun OnboardingCard(copy: LampCopy, opaque: Boolean, onStart: () -> Unit)
                 .clickable(
                     interactionSource = scrimInteraction,
                     indication = null,
+                    role = Role.Button,
                     onClick = { /* modal scrim: no dismiss on tap */ },
                 ),
         )
@@ -1160,7 +1177,10 @@ private fun OnboardingCard(copy: LampCopy, opaque: Boolean, onStart: () -> Unit)
                         opaque = opaque,
                         elevation = 16.dp,
                     )
-                    .padding(LampTokens.WindowPadding),
+                    .padding(LampTokens.WindowPadding)
+                    // A-case copy is deliberately long (esp. English); let the
+                    // card scroll instead of overflowing the 680dp window.
+                    .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(LampTokens.GapMin),
             ) {
                 Text(
@@ -1169,9 +1189,49 @@ private fun OnboardingCard(copy: LampCopy, opaque: Boolean, onStart: () -> Unit)
                     fontWeight = LampTokens.StrongWeight,
                     color = LampTokens.Ink1,
                 )
+                Text(
+                    text = copy.brandTagline,
+                    fontSize = LampTokens.MetaSize,
+                    fontWeight = LampTokens.BodyWeight,
+                    color = LampTokens.Ink2,
+                )
                 OnboardingLine(copy.onboardingLine1)
                 OnboardingLine(copy.onboardingLine2)
                 OnboardingLine(copy.onboardingLine3)
+                // In-card language switch (onboarding 问题2): the bottom capsule's
+                // locale button is gated by the modal scrim while onboarding is up,
+                // so the choice must be reachable inside the card itself.
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    if (locale == LocaleTag.ZH_CN) {
+                        LampPrimaryButton(
+                            text = copy.languageZh,
+                            onClick = { onLocaleChange(LocaleTag.ZH_CN) },
+                            modifier = Modifier.weight(1f),
+                        )
+                    } else {
+                        LampGlassButton(
+                            text = copy.languageZh,
+                            onClick = { onLocaleChange(LocaleTag.ZH_CN) },
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                    if (locale == LocaleTag.EN_US) {
+                        LampPrimaryButton(
+                            text = copy.languageEn,
+                            onClick = { onLocaleChange(LocaleTag.EN_US) },
+                            modifier = Modifier.weight(1f),
+                        )
+                    } else {
+                        LampGlassButton(
+                            text = copy.languageEn,
+                            onClick = { onLocaleChange(LocaleTag.EN_US) },
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                }
                 LampPrimaryButton(
                     text = copy.onboardingStart,
                     onClick = onStart,

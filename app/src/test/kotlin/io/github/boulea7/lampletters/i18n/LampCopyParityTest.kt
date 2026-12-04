@@ -61,6 +61,31 @@ class LampCopyParityTest {
     }
 
     @Test
+    fun onboardingACopyStartAndBrandTaglineAreExactAndParityComplete() {
+        // Onboarding review §5.1 A-case exact landing strings.
+        assertEquals("开始读信", zh.onboardingStart)
+        assertEquals("Start reading", en.onboardingStart)
+        assertEquals("一盏灯下，写给时间的信", zh.brandTagline)
+        assertEquals("A quiet desk for letters to time", en.brandTagline)
+
+        // All five onboarding keys (title + three lines + start) stay non-blank
+        // in both locales after the long A-case replacement.
+        listOf(
+            zh.onboardingTitle, zh.onboardingLine1, zh.onboardingLine2,
+            zh.onboardingLine3, zh.onboardingStart,
+            en.onboardingTitle, en.onboardingLine1, en.onboardingLine2,
+            en.onboardingLine3, en.onboardingStart,
+        ).forEach { assertTrue("blank onboarding copy: '$it'", it.isNotBlank()) }
+
+        // The A-case teaching copy must mention the four equivalent open paths
+        // and the Write/future-self guidance in each locale.
+        assertTrue(zh.onboardingLine2.contains("Enter"))
+        assertTrue(en.onboardingLine2.contains("Enter"))
+        assertTrue(zh.onboardingLine3.contains("写信"))
+        assertTrue(en.onboardingLine3.contains("Write"))
+    }
+
+    @Test
     fun previewDueAndFutureBannerCopyAreParityComplete() {
         listOf(
             zh.lockedPreviewDue, zh.previewDueToast, zh.futureBannerKicker,

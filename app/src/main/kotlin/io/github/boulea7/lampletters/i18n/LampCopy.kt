@@ -195,7 +195,7 @@ object LampStrings {
     private val zhCn = LampCopy(
         appName = "灯下回信",
         brandWordmark = "灯下回信",
-        brandTagline = "Letters Under the Lamp · 一盏灯下，写给时间的信",
+        brandTagline = "一盏灯下，写给时间的信",
 
         deskTitle = "书桌",
         deskSubtitle = "暖灯已亮，信封在等你",
@@ -238,10 +238,10 @@ object LampStrings {
         countdown = { remaining -> Countdowns.formatZh(remaining) },
 
         onboardingTitle = "欢迎来到灯下回信",
-        onboardingLine1 = "注视信封约一秒，进度走完即自动启封；视线移开进度会消退。",
-        onboardingLine2 = "捏合或按下手柄扳机可立即打开；每张信封也有等价的「启封」按钮。",
-        onboardingLine3 = "打开写信台，可写普通信存档，或写给未来的自己并约定启封日期。",
-        onboardingStart = "开始",
+        onboardingLine1 = "暖灯已经点亮，信匣里躺着三封百年前的书信。注视信封约一秒，进度环走完，信就会在信纸窗里展开；视线移开，进度会慢慢退去。",
+        onboardingLine2 = "想立刻打开也可以：捏合手指、按下手柄扳机，或点信封上的「启封」按钮；键盘聚焦按钮后按 Enter 同样有效。",
+        onboardingLine3 = "点底部的「写信」，把此刻的话存成一封普通信；也可以写给未来的自己，约定启封那天——在那之前，书桌上只留一枚倒计时。",
+        onboardingStart = "开始读信",
 
         emptyDeskTitle = "书桌上暂时没有信",
         emptyDeskBody = "三封经典书信随应用内置；若此状态持续，请关闭后重新打开应用。",
@@ -360,7 +360,7 @@ object LampStrings {
     private val enUs = LampCopy(
         appName = "Letters Under the Lamp",
         brandWordmark = "Letters Under the Lamp",
-        brandTagline = "灯下回信 · A quiet desk for letters to time",
+        brandTagline = "A quiet desk for letters to time",
 
         deskTitle = "The Desk",
         deskSubtitle = "The lamp is warm; the letters are waiting",
@@ -403,10 +403,10 @@ object LampStrings {
         countdown = { remaining -> Countdowns.formatEn(remaining) },
 
         onboardingTitle = "Welcome to Letters Under the Lamp",
-        onboardingLine1 = "Gaze at an envelope for about a second; the progress ring completes and the letter opens. Look away and the progress fades.",
-        onboardingLine2 = "Pinch or press the controller trigger to open instantly. Every envelope also has an equivalent Open button.",
-        onboardingLine3 = "At the writing desk, save an ordinary letter or write to your future self and choose an unlock date.",
-        onboardingStart = "Begin",
+        onboardingLine1 = "The lamp is warm and three letters from a century ago are waiting in the box. Gaze at an envelope for about a second: when the ring fills, the letter opens in its own window. Look away and the ring gently fades.",
+        onboardingLine2 = "To open at once, pinch, press the controller trigger, or tap the envelope's Open button. With a keyboard, focus the button and press Enter.",
+        onboardingLine3 = "Tap Write to save an ordinary letter, or write to your future self and choose an unlock day. Until then, only a quiet countdown stays on the desk.",
+        onboardingStart = "Start reading",
 
         emptyDeskTitle = "No letters on the desk yet",
         emptyDeskBody = "Three classic letters are bundled with the app. If this stays, reopen the app.",

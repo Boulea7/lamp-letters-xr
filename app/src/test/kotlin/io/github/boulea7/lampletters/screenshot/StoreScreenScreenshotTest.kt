@@ -335,8 +335,12 @@ class StoreScreenScreenshotTest {
                 letter = letter,
                 copy = copy,
                 locale = locale,
-                fontSizeSp = LampTokens.ReaderDefaultSizeSp,
-                lineSpacing = 1.8f,
+                // Store reader frames use the comfortable 26sp / 2.0 leading
+                //档 (inside the legal 18-34sp / 1.5-2.2 ranges) so the serif
+                // body fills the tall reader frame instead of leaving a large
+                // empty band; production defaults stay 22sp / 1.8.
+                fontSizeSp = 26f,
+                lineSpacing = 2.0f,
                 reduceTransparency = false,
                 serifFamily = serifFamily,
                 onFontStep = { },

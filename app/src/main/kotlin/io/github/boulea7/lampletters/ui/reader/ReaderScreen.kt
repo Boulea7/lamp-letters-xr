@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
@@ -31,12 +32,15 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.pico.spatial.ui.design.ButtonDefaults
 import com.pico.spatial.ui.design.Icon
+import com.pico.spatial.ui.design.IconButton
 import com.pico.spatial.ui.design.Text
 import com.pico.spatial.ui.design.icons.PicoIcons
 import com.pico.spatial.ui.design.icons.filled.Clock
 import com.pico.spatial.ui.design.icons.filled.Image
 import com.pico.spatial.ui.design.icons.outlined.ArrowLeft
+import com.pico.spatial.ui.design.icons.outlined.ArrowRight
 import com.pico.spatial.ui.design.icons.outlined.Book
 import com.pico.spatial.ui.design.icons.outlined.Download
 import com.pico.spatial.ui.platform.containers.LocalSpatialNavigator
@@ -53,6 +57,7 @@ import io.github.boulea7.lampletters.spatial.rememberLampFeedback
 import io.github.boulea7.lampletters.state.LampLettersController
 import io.github.boulea7.lampletters.tokens.LampTokens
 import io.github.boulea7.lampletters.tokens.lampGlassSurface
+import io.github.boulea7.lampletters.tokens.lampHitTarget
 import io.github.boulea7.lampletters.ui.common.LampGlassButton
 import io.github.boulea7.lampletters.ui.common.LampLocalToast
 import io.github.boulea7.lampletters.ui.common.LampMetaLine
@@ -148,6 +153,16 @@ fun ReaderWindowScreen(bundleLetterId: String?, rootModifier: Modifier = Modifie
                 },
             )
         } else {
+            // Continuous reading (interaction U2): the sequence is the desk's
+            // currently openable cards in desk order (three seeds + any due
+            // user letters). Switching calls controller.openLetter directly so
+            // readingLetterId/letters/readingStates update and this screen
+            // recomposes to the new letter; the ReaderContent LaunchedEffect
+            // resets scroll per letter id.
+            val openableIds = remember(controller.letters, controller.nowMs) {
+                controller.deskPresentations().filter { it.canOpen }.map { it.letter.id }
+            }
+            val currentIndex = openableIds.indexOf(letter.id)
             ReaderContent(
                 letter = letter,
                 copy = copy,
@@ -186,6 +201,20 @@ fun ReaderWindowScreen(bundleLetterId: String?, rootModifier: Modifier = Modifie
                 },
                 onScrollY = { y -> controller.updateScrollY(letter.id, y) },
                 initialScrollY = controller.readingStates[letter.id]?.scrollY ?: 0,
+                canPrev = currentIndex > 0,
+                canNext = currentIndex in 0 until openableIds.lastIndex,
+                onPrevLetter = {
+                    openableIds.getOrNull(currentIndex - 1)?.let { id ->
+                        feedback.select()
+                        controller.openLetter(id)
+                    }
+                },
+                onNextLetter = {
+                    openableIds.getOrNull(currentIndex + 1)?.let { id ->
+                        feedback.select()
+                        controller.openLetter(id)
+                    }
+                },
             )
         }
 
@@ -223,6 +252,10 @@ internal fun ReaderContent(
     onClose: () -> Unit,
     onScrollY: (Int) -> Unit,
     initialScrollY: Int,
+    canPrev: Boolean = false,
+    canNext: Boolean = false,
+    onPrevLetter: () -> Unit = {},
+    onNextLetter: () -> Unit = {},
 ) {
     val scrollState = rememberScrollState(initial = initialScrollY)
     var pdExpanded by remember(letter.id) { mutableStateOf(false) }
@@ -247,7 +280,9 @@ internal fun ReaderContent(
                 elevation = 12.dp,
             )
             .padding(LampTokens.WindowPadding),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
+        // SP-ERG-002: keep the 16dp spatial gap token (the previous 14.dp
+        // packed the rows once the prev/next IconButtons joined the tree).
+        verticalArrangement = Arrangement.spacedBy(LampTokens.GapMin),
     ) {
         // Top bar: explicit close (no X icon in PICO 6.3.4).
         Row(
@@ -367,11 +402,32 @@ internal fun ReaderContent(
                 iconContentDescription = copy.readerLinePlusCd,
             )
         }
+        // Bottom action row: continuous-reading prev/next circles flank the two
+        // export actions. The duplicate bottom Close was removed (interaction
+        // 问题14): closing is the top-left "< 关闭" button and the system Back /
+        // controller B-Y BackHandler in ReaderWindowScreen.
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(LampTokens.GapMin),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            IconButton(
+                onClick = onPrevLetter,
+                modifier = Modifier.lampHitTarget(),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = LampTokens.GlassChromeStrong,
+                    contentColor = LampTokens.Ink1,
+                ),
+                shape = CircleShape,
+                enabled = canPrev,
+            ) {
+                Icon(
+                    imageVector = PicoIcons.Outlined.ArrowLeft,
+                    contentDescription = copy.readerPrevCd,
+                    tint = LampTokens.Ink1,
+                    modifier = Modifier.size(24.dp),
+                )
+            }
             LampGlassButton(
                 text = copy.actionExportTxt,
                 onClick = onExportTxt,
@@ -380,8 +436,7 @@ internal fun ReaderContent(
                 iconContentDescription = copy.actionExportTxt,
             )
             // The PNG export is the reader's signature shareable action and the
-            // single terracotta primary in this window (review F4/F13); the
-            // duplicate bottom Close is a glass secondary like the top-left one.
+            // single terracotta primary in this window (review F4/F13).
             LampPrimaryButton(
                 text = copy.actionExportPng,
                 onClick = onExportPng,
@@ -389,13 +444,23 @@ internal fun ReaderContent(
                 leadingIcon = PicoIcons.Filled.Image,
                 iconContentDescription = copy.actionExportPng,
             )
-            LampGlassButton(
-                text = copy.actionCloseReader,
-                onClick = onClose,
-                modifier = Modifier.weight(1f),
-                leadingIcon = PicoIcons.Outlined.ArrowLeft,
-                iconContentDescription = copy.readerCloseCd,
-            )
+            IconButton(
+                onClick = onNextLetter,
+                modifier = Modifier.lampHitTarget(),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = LampTokens.GlassChromeStrong,
+                    contentColor = LampTokens.Ink1,
+                ),
+                shape = CircleShape,
+                enabled = canNext,
+            ) {
+                Icon(
+                    imageVector = PicoIcons.Outlined.ArrowRight,
+                    contentDescription = copy.readerNextCd,
+                    tint = LampTokens.Ink1,
+                    modifier = Modifier.size(24.dp),
+                )
+            }
         }
     }
 }

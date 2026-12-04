@@ -108,6 +108,9 @@ data class LampCopy(
     val actionExportPng: String,
     val actionCloseReader: String,
     val readerCloseCd: String,
+    /** Content descriptions for the continuous-reading previous/next letter buttons. */
+    val readerPrevCd: String,
+    val readerNextCd: String,
 
     // Writing desk
     val writingTitle: String,
@@ -285,6 +288,8 @@ object LampStrings {
         actionExportPng = "导出图片",
         actionCloseReader = "关闭",
         readerCloseCd = "关闭信纸阅读窗",
+        readerPrevCd = "上一封信",
+        readerNextCd = "下一封信",
 
         writingTitle = "写信台",
         segmentOrdinary = "普通信件",
@@ -453,6 +458,8 @@ object LampStrings {
         actionExportPng = "Export PNG",
         actionCloseReader = "Close",
         readerCloseCd = "Close the reader window",
+        readerPrevCd = "Previous letter",
+        readerNextCd = "Next letter",
 
         writingTitle = "Writing Desk",
         segmentOrdinary = "Ordinary letter",

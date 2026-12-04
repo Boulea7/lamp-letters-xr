@@ -48,6 +48,7 @@ import io.github.boulea7.lampletters.core.model.LetterKind
 import io.github.boulea7.lampletters.core.model.LocaleTag
 import io.github.boulea7.lampletters.core.state.CardPresentation
 import io.github.boulea7.lampletters.core.state.CardVisual
+import io.github.boulea7.lampletters.core.state.OpenCoalescer
 import io.github.boulea7.lampletters.core.time.LocalDates
 import io.github.boulea7.lampletters.i18n.LampCopy
 import io.github.boulea7.lampletters.tokens.LampTokens
@@ -94,15 +95,14 @@ fun EnvelopeCard(
     val hovered by interactionSource.collectIsHoveredAsState()
     var progress by remember { mutableFloatStateOf(0f) }
     var armed by remember { androidx.compose.runtime.mutableStateOf(true) }
-    // One-shot open guard: dwell completion and a near-simultaneous pinch /
-    // Open-button activation can both reach onOpen before the card recomposes
-    // to READ. The controller gate is idempotent for the lifecycle, but the
-    // double feedback/window side effects are prevented here per card.
-    var openFired by remember(letter.id) { androidx.compose.runtime.mutableStateOf(false) }
+    // Windowed coalescer (not a permanent latch): same-burst double activations
+    // (dwell completion + a near-simultaneous pinch/Open tap) are merged, but a
+    // later deliberate re-open of a READ card after the reader closes is allowed.
+    // The keyed LazyRow keeps this remembered instance across desk reordering.
+    val openCoalescer = remember(letter.id) { OpenCoalescer() }
 
     fun fireOpen() {
-        if (openFired) return
-        openFired = true
+        if (!openCoalescer.tryFire(System.currentTimeMillis())) return
         onOpen(letter)
     }
 

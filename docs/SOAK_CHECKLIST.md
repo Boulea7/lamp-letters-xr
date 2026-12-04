@@ -101,6 +101,8 @@ ANDROID_HOME=$HOME/Library/Android/sdk \
 
 每个检查点花约 1 分钟做**观察与记录**（用 B.4 表格），其余时间继续操作。
 
+**同卡连续启封/回看循环（P2 回归，必做）**：任选一封已启封的信（优先三封种子傅雷卡，启封后它会经 `DeskOrdering` 排到已读组并被 keyed `LazyRow` 移动到中卡/peek 位），执行「点该卡『启封/Open』或卡片本体 → 阅读窗打开 → 关闭阅读窗 → 回到书桌」为一轮，**连续 ≥ 50 轮（含卡片在重排后位置变化的轮次）**；每轮都必须再次打开读者窗并有启封反馈（音效/触觉按设置）。另在其中 5 轮里于 600ms 内连续触发 dwell 完成 + 捏合/按钮双触发，确认同一爆发只放行一次（不重复开窗、不叠铃声）。修复前 `EnvelopeCard` 的一次性 `openFired` 布尔在首次打开后永久闩锁，该循环在第 2 轮同卡实例上必然静默失败（无音效、无 Toast、不开窗）；修复后卡片级 `OpenCoalescer` 只合并 600ms 内的同爆发重复， deliberate 再开不受限。自动化对应 `core/state/OpenCoalescerTest`（5 项，含两分钟后再开的回归用例）与 `state/LampLettersReopenGateTest`（同一 id 连续两次 `openLetter` 均 `Opened` 且保留首次 `openedAt`）。
+
 ### B.3 每 5 分钟重点观察项（出现即记录时间点与现象）
 
 - **卡顿/掉帧（stutter）**：台灯呼吸光晕、卡片缩放、进度环、窗口开关是否有明显掉帧/停顿；主观分 0（流畅）–3（频繁卡顿）。可选量化：`$ADB shell dumpsys gfxinfo io.github.boulea7.lampletters` 看帧统计与 janky 比例。

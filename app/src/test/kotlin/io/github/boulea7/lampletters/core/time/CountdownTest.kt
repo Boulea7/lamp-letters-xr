@@ -24,7 +24,7 @@ class CountdownTest {
         assertTrue(remaining.isDue)
         assertEquals(0L, remaining.safeMillis)
         assertEquals("已到启封日", Countdowns.formatZh(remaining))
-        assertEquals("Unlock day has arrived", Countdowns.formatEn(remaining))
+        assertEquals("Due today", Countdowns.formatEn(remaining))
     }
 
     @Test

@@ -267,11 +267,11 @@ object LampStrings {
         readerMissingTitle = "找不到这封信",
         readerMissingBody = "它可能已被清除，请回到书桌查看。",
         errorLoadTitle = "本地数据读取异常",
-        errorLoadBody = "无法解析的文件已被隔离为 corrupt 备份，应用以空数据继续运行；内置书信不受影响。",
+        errorLoadBody = "无法解析的文件已被隔离为损坏备份，应用以空数据继续运行；内置书信不受影响。",
         errorDismiss = "知道了",
         dueToast = "你有一封未来的信到期了",
         corruptDataNotice = { names ->
-            "检测到无法解析的本地数据文件（$names），已复制为 corrupt 备份并以安全空状态启动；内置书信不受影响。"
+            "检测到无法解析的本地数据文件（$names），已复制为损坏备份并以安全空状态启动；内置书信不受影响。"
         },
         storageWriteFailed = "本地数据写入失败，最新更改可能未保存，请重试。",
         toastSavedOrdinary = "已存入信匣",
@@ -280,12 +280,12 @@ object LampStrings {
         toastExportPngOk = "图片已导出",
         toastExportFailed = "导出失败，请重试",
         toastDeleted = "信件已删除",
-        toastCleared = "已清除全部我的信件",
+        toastCleared = "全部信件已清除",
         toastDraftRestored = "已恢复上次未写完的草稿",
 
         readerSourceTitle = "出处与公有领域说明",
-        readerPdExpand = "查看公有领域依据",
-        readerPdCollapse = "收起依据",
+        readerPdExpand = "查看为什么属于公有领域",
+        readerPdCollapse = "收起说明",
         readerAuthorLabel = "作者",
         readerRecipientLabel = "收件人",
         readerDateLabel = "时间",
@@ -332,7 +332,7 @@ object LampStrings {
         writingCloseCd = "关闭写信台窗口（草稿已保存）",
         sealConfirmTitle = "确认封存这封未来信？",
         sealConfirmBody = { title, date ->
-            "《$title》将于 $date 启封。到期前它将保持封存，书桌上只显示倒计时，任何路径都无法提前阅读正文。"
+            "《$title》将于 $date 启封。到期前它将保持封存，书桌上只显示倒计时，在那一天到来之前，谁也打不开这封信。"
         },
 
         lockedTitle = "封存中的未来信",
@@ -364,7 +364,7 @@ object LampStrings {
         tempNeutralEnd = "4000K 暖白",
         settingSeason = "季节主题",
         settingSound = "音效（启封铃声与系统提示）",
-        settingHaptics = "触觉反馈（仅提交时）",
+        settingHaptics = "触觉反馈（保存或封存时轻震）",
         settingReduceMotion = "降低动态（静止灯光与动画）",
         settingAbout = "关于与出处",
         settingClearData = "清除我的全部信件",
@@ -423,7 +423,7 @@ object LampStrings {
         shelfScrollPrevCd = "Show earlier letters",
         shelfScrollNextCd = "Show more letters",
         cardReadBadge = "Read",
-        cardDueBadge = "Unlock day arrived",
+        cardDueBadge = "Due today",
         cardSealedBadge = "Sealed",
         cardSeedTag = "Classic letter · public domain",
         cardUserTag = "My letter",
@@ -459,12 +459,12 @@ object LampStrings {
         toastExportPngOk = "Image exported",
         toastExportFailed = "Export failed, please try again",
         toastDeleted = "Letter deleted",
-        toastCleared = "All my letters were cleared",
+        toastCleared = "All your letters were deleted",
         toastDraftRestored = "Your unfinished draft was restored",
 
         readerSourceTitle = "Source & public-domain basis",
-        readerPdExpand = "Show public-domain basis",
-        readerPdCollapse = "Hide basis",
+        readerPdExpand = "Why it is public domain",
+        readerPdCollapse = "Hide notes",
         readerAuthorLabel = "Author",
         readerRecipientLabel = "To",
         readerDateLabel = "Date",
@@ -511,7 +511,7 @@ object LampStrings {
         writingCloseCd = "Close the writing window (draft saved)",
         sealConfirmTitle = "Seal this future letter?",
         sealConfirmBody = { title, date ->
-            "\"$title\" unlocks on $date. Until then it stays sealed on the desk with only a countdown; no path can read the body early."
+            "\"$title\" unlocks on $date. Until then it stays sealed on the desk with only a countdown; the letter cannot be opened before that date."
         },
 
         lockedTitle = "Sealed future letter",
@@ -541,7 +541,7 @@ object LampStrings {
         tempNeutralEnd = "4000K Cool",
         settingSeason = "Season theme",
         settingSound = "Sound effects (seal chime & cues)",
-        settingHaptics = "Haptics (on commit only)",
+        settingHaptics = "Haptic feedback on save & seal",
         settingReduceMotion = "Reduce motion (still lamp & animations)",
         settingAbout = "About & sources",
         settingClearData = "Delete all my letters",
@@ -561,7 +561,7 @@ object LampStrings {
         aboutPrivacy = "All data stays in the app-private storage on this device. There is no account, no network permission and no background notification. TXT/PNG export goes through the system Storage Access Framework so you choose the location; no storage permission is requested.",
         aboutCreditsTitle = "Assets & licenses",
         aboutCreditsBody = "The serif letter body uses Noto Serif SC (SIL OFL 1.1); UI chrome uses the PICO system sans-serif, while the Noto Sans SC copy under tools/fonts (SIL OFL 1.1) is used only by the store-material scripts. The seal chime is Freesound CC0 sound 418164 by johnnyguitar01 (Gentle Chime Tree). See ASSET_CREDITS.md in the repository for full details.",
-        aboutSourcesTitle = "Three bundled letters and public-domain basis",
+        aboutSourcesTitle = "The three bundled letters and their public-domain notes",
         aboutBack = "Back to settings",
     )
 

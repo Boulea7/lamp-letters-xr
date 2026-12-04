@@ -46,7 +46,7 @@ object Countdowns {
     }
 
     fun formatEn(remaining: RemainingTime): String = when {
-        remaining.isDue -> "Unlock day has arrived"
+        remaining.isDue -> "Due today"
         remaining.days >= 1L -> "${remaining.days}d ${remaining.hours}h left"
         remaining.hours >= 1L -> "${remaining.hours}h ${remaining.minutes}m left"
         else -> "${remaining.minutes}m left"

@@ -1,7 +1,10 @@
 package io.github.boulea7.lampletters.i18n
 
 import io.github.boulea7.lampletters.core.model.LocaleTag
+import io.github.boulea7.lampletters.core.time.Countdowns
+import io.github.boulea7.lampletters.core.time.RemainingTime
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -136,5 +139,52 @@ class LampCopyParityTest {
         assertEquals("Reload", en.emptyDeskActionReload)
         assertEquals("信匣还没准备好", zh.emptyDeskTitle)
         assertEquals("The letter box is not ready yet", en.emptyDeskTitle)
+    }
+
+    @Test
+    fun polishedCopyBatchUsesNaturalWordingAndUnifiedDueLabel() {
+        // Onboarding 问题13 / interaction 文案润色批: the embedded English
+        // "corrupt" jargon is replaced by natural Chinese, the seal-confirm
+        // tail sentences are warmer, the public-domain toggle reads as a
+        // question/action pair, and the due badge matches the countdown.
+        assertEquals("Due today", en.cardDueBadge)
+        assertEquals("已到启封日", zh.cardDueBadge)
+        assertEquals("Due today", Countdowns.formatEn(RemainingTime(-1L)))
+
+        assertEquals("查看为什么属于公有领域", zh.readerPdExpand)
+        assertEquals("收起说明", zh.readerPdCollapse)
+        assertEquals("Why it is public domain", en.readerPdExpand)
+        assertEquals("Hide notes", en.readerPdCollapse)
+
+        assertEquals("All your letters were deleted", en.toastCleared)
+        assertEquals("全部信件已清除", zh.toastCleared)
+
+        assertTrue(zh.settingHaptics.contains("保存或封存"))
+        assertEquals("触觉反馈（保存或封存时轻震）", zh.settingHaptics)
+        assertEquals("Haptic feedback on save & seal", en.settingHaptics)
+
+        assertEquals(
+            "The three bundled letters and their public-domain notes",
+            en.aboutSourcesTitle,
+        )
+        assertEquals("三封内置书信与公有领域依据", zh.aboutSourcesTitle)
+
+        assertTrue(zh.errorLoadBody.contains("损坏备份"))
+        assertFalse(zh.errorLoadBody.contains("corrupt"))
+        assertTrue(zh.corruptDataNotice("user_letters.json").contains("损坏备份"))
+        assertFalse(zh.corruptDataNotice("user_letters.json").contains("corrupt"))
+
+        val zhSeal = zh.sealConfirmBody("给十年后的我", "2026-12-05")
+        assertEquals(
+            "《给十年后的我》将于 2026-12-05 启封。到期前它将保持封存，书桌上只显示倒计时，在那一天到来之前，谁也打不开这封信。",
+            zhSeal,
+        )
+        assertFalse(zhSeal.contains("任何路径都无法提前阅读正文"))
+        val enSeal = en.sealConfirmBody("Future me", "Dec 5, 2026")
+        assertEquals(
+            "\"Future me\" unlocks on Dec 5, 2026. Until then it stays sealed on the desk with only a countdown; the letter cannot be opened before that date.",
+            enSeal,
+        )
+        assertFalse(enSeal.contains("no path can read the body early"))
     }
 }

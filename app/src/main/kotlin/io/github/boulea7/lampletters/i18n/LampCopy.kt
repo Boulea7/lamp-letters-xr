@@ -134,6 +134,15 @@ data class LampCopy(
     val lockedHint: String,
     val lockedDelete: String,
     val lockedClose: String,
+    /** Roadshow/demo entry that simulates the unlock instant in memory only. */
+    val lockedPreviewDue: String,
+    val previewDueToast: String,
+
+    // Reader ritual banner for an opened future letter ("a letter from the past")
+    val futureBannerKicker: String,
+    val futureBannerWritten: (date: String) -> String,
+    val futureBannerUnlock: (date: String) -> String,
+    val futureBannerFromDays: (days: Int) -> String,
 
     // Settings Subwindow
     val settingsTitle: String,
@@ -293,6 +302,12 @@ object LampStrings {
         lockedHint = "到期后即可启封阅读；在此之前正文保持封存。",
         lockedDelete = "删除这封未到期信",
         lockedClose = "关闭",
+        lockedPreviewDue = "预览到期效果",
+        previewDueToast = "已模拟到期：这封信现在可以启封；重启应用后恢复锁定",
+        futureBannerKicker = "时间锁已开启 · 来自过去的信",
+        futureBannerWritten = { d -> "写于 $d" },
+        futureBannerUnlock = { d -> "约定启封日 $d" },
+        futureBannerFromDays = { n -> "来自 $n 天前的你" },
 
         settingsTitle = "设置",
         settingsLanguage = "语言",
@@ -448,6 +463,12 @@ object LampStrings {
         lockedHint = "It can be opened after the unlock date; the body stays sealed until then.",
         lockedDelete = "Delete this sealed letter",
         lockedClose = "Close",
+        lockedPreviewDue = "Preview due",
+        previewDueToast = "Due simulated: this letter can be opened now; the lock returns after restart",
+        futureBannerKicker = "Time lock opened · A letter from the past",
+        futureBannerWritten = { d -> "Written $d" },
+        futureBannerUnlock = { d -> "Scheduled unlock $d" },
+        futureBannerFromDays = { n -> "From you, $n days ago" },
 
         settingsTitle = "Settings",
         settingsLanguage = "Language",

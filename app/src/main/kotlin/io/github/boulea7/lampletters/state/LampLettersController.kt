@@ -13,6 +13,7 @@ import io.github.boulea7.lampletters.core.model.Draft
 import io.github.boulea7.lampletters.core.model.DraftSegment
 import io.github.boulea7.lampletters.core.model.Letter
 import io.github.boulea7.lampletters.core.model.LetterKind
+import io.github.boulea7.lampletters.core.model.LetterStatus
 import io.github.boulea7.lampletters.core.model.LocaleTag
 import io.github.boulea7.lampletters.core.model.ReadingState
 import io.github.boulea7.lampletters.core.model.Season
@@ -148,6 +149,14 @@ class LampLettersController {
 
     /** Letter currently shown in the reader window (set before opening it). */
     var readingLetterId by mutableStateOf<String?>(null)
+        private set
+
+    /**
+     * Roadshow/demo-only in-memory ids of future letters whose time lock is
+     * simulated as due. Never persisted; process restart restores the real lock
+     * (SPEC §12.2 debug entry). unlockAt/body are never mutated.
+     */
+    var previewDueIds by mutableStateOf<Set<String>>(emptySet())
         private set
 
     /** Incremented whenever a future letter becomes newly due; the main screen
@@ -344,6 +353,22 @@ class LampLettersController {
         subwindow = SubwindowState.LockedInfo(letterId)
     }
 
+    /**
+     * Demo entry from [io.github.boulea7.lampletters.ui.settings.LockedLetterPanel].
+     * Marks a still-sealed USER_FUTURE letter as preview-due for this process
+     * only: the desk projects it as due and [openLetter] allows a session-only
+     * open whose `openedAt` is never persisted. Returns false for unknown,
+     * non-future or already-due/opened letters.
+     */
+    fun previewDue(letterId: String): Boolean {
+        val letter = letterById(letterId) ?: return false
+        if (letter.kind != LetterKind.USER_FUTURE || letter.unlockAtEpochMs == null) return false
+        if (letter.statusAt(nowMs) != LetterStatus.SEALED) return false
+        previewDueIds = previewDueIds + letterId
+        showToast(copy.previewDueToast)
+        return true
+    }
+
     fun openAbout() {
         settingsAboutOpen = true
     }
@@ -459,22 +484,39 @@ class LampLettersController {
     fun letterById(id: String): Letter? = letters.firstOrNull { it.id == id }
 
     /** Desk cards in the SPEC ordering (sealed first, then due, unread, read). */
-    fun deskPresentations(now: Long = nowMs): List<CardPresentation> =
-        DeskOrdering.order(letters, now).map { DeskCards.present(it, now) }
+    fun deskPresentations(now: Long = nowMs): List<CardPresentation> {
+        // Demo projection only: preview ids get a copy whose unlock instant is
+        // already past. The true [letters] collection (and its persisted JSON)
+        // is never mutated; DeskOrdering/DeskCards pure rules stay unchanged.
+        val projected = letters.map { l ->
+            if (l.id in previewDueIds) l.copy(unlockAtEpochMs = now - 1L) else l
+        }
+        return DeskOrdering.order(projected, now).map { DeskCards.present(it, now) }
+    }
 
     /**
      * Single open gate for dwell completion, pinch, the explicit Open button
      * and keyboard activation. Sealed future letters are rejected (the UI then
      * shows the locked info panel); opening stamps `openedAt` and persists.
+     *
+     * Preview-due letters ([previewDueIds]) take a session-only bypass: the
+     * in-memory letter gets an `openedAt` so the reader can render, but the
+     * stamp is never written to user_letters.json — otherwise a restart would
+     * derive OPENED from the persisted stamp and the real time lock would be
+     * lost.
      */
     fun openLetter(letterId: String, now: Long = System.currentTimeMillis()): OpenLetterResult {
         val letter = letterById(letterId) ?: return OpenLetterResult.NotFound
         return try {
-            val opened = LetterLifecycle.open(letter, now)
+            val previewBypass = letterId in previewDueIds &&
+                letter.openedAtEpochMs == null && letter.statusAt(now) == LetterStatus.SEALED
+            val opened = if (previewBypass) letter.copy(openedAtEpochMs = now)
+            else LetterLifecycle.open(letter, now)
             readingLetterId = letterId
             if (opened != letter) {
                 letters = letters.map { if (it.id == letterId) opened else it }
-                if (opened.kind != LetterKind.SEED_CLASSIC) persistUserLetters()
+                // Preview stamps are session-only; persisting openedAt would defeat restart re-lock.
+                if (opened.kind != LetterKind.SEED_CLASSIC && !previewBypass) persistUserLetters()
             }
             val previous = readingStates[letterId]
             readingStates = readingStates + (

@@ -59,4 +59,24 @@ class LampCopyParityTest {
             en.actionExportTxt, en.actionExportPng, en.bodyRequired,
         ).forEach { assertTrue(it.isNotBlank()) }
     }
+
+    @Test
+    fun previewDueAndFutureBannerCopyAreParityComplete() {
+        listOf(
+            zh.lockedPreviewDue, zh.previewDueToast, zh.futureBannerKicker,
+            zh.futureBannerWritten("2026-12-04"), zh.futureBannerUnlock("2026-12-07"),
+            zh.futureBannerFromDays(3),
+            en.lockedPreviewDue, en.previewDueToast, en.futureBannerKicker,
+            en.futureBannerWritten("Dec 4, 2026"), en.futureBannerUnlock("Dec 7, 2026"),
+            en.futureBannerFromDays(3),
+        ).forEach { assertTrue("blank banner/preview copy: '$it'", it.isNotBlank()) }
+
+        assertEquals("预览到期效果", zh.lockedPreviewDue)
+        assertEquals("Preview due", en.lockedPreviewDue)
+
+        val zhDays = zh.futureBannerFromDays(3)
+        assertTrue(zhDays.contains("3"))
+        assertTrue(zhDays.contains("天"))
+        assertTrue(en.futureBannerFromDays(3).contains("3"))
+    }
 }

@@ -4,6 +4,7 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
 import java.util.Locale
 
 /**
@@ -48,4 +49,11 @@ object LocalDates {
 
     fun dateTimeMinute(epochMs: Long, zone: ZoneId): String =
         Instant.ofEpochMilli(epochMs).atZone(zone).format(DATE_TIME_MINUTE)
+
+    /** Locale-aware medium calendar date, e.g. `Dec 7, 2026` (en-US) / `2026年12月7日` (zh-CN). */
+    fun displayDate(date: LocalDate, locale: Locale): String =
+        DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(locale).format(date)
+
+    fun displayDate(epochMs: Long, zone: ZoneId, locale: Locale): String =
+        displayDate(localDate(epochMs, zone), locale)
 }

@@ -27,12 +27,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.pico.spatial.ui.design.Icon
 import com.pico.spatial.ui.design.Text
 import com.pico.spatial.ui.design.icons.PicoIcons
+import com.pico.spatial.ui.design.icons.filled.Clock
 import com.pico.spatial.ui.design.icons.filled.Image
 import com.pico.spatial.ui.design.icons.outlined.ArrowLeft
 import com.pico.spatial.ui.design.icons.outlined.Book
@@ -43,6 +45,9 @@ import io.github.boulea7.lampletters.core.model.LocaleTag
 import io.github.boulea7.lampletters.core.rules.ExportRules
 import io.github.boulea7.lampletters.core.rules.LetterRules
 import io.github.boulea7.lampletters.core.rules.ReadingTypography
+import io.github.boulea7.lampletters.core.state.FutureBannerInfo
+import io.github.boulea7.lampletters.core.state.FutureLetterBanner
+import io.github.boulea7.lampletters.core.time.LocalDates
 import io.github.boulea7.lampletters.i18n.LampCopy
 import io.github.boulea7.lampletters.spatial.rememberLampFeedback
 import io.github.boulea7.lampletters.state.LampLettersController
@@ -57,6 +62,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.time.ZoneId
+import java.util.Locale
 import kotlin.math.roundToInt
 
 /**
@@ -264,6 +270,12 @@ internal fun ReaderContent(
             )
         }
 
+        // P1 ritual banner for any opened USER_FUTURE letter — both a real
+        // unlock payoff and the process-local "preview due" demo path.
+        FutureLetterBanner.of(letter)?.let { info ->
+            FutureBannerCard(info, copy, locale, serifFamily, reduceTransparency)
+        }
+
         // Title + metadata (serif title for the reading-app feel). Locale-aware
         // for the bundled classics' English/pinyin display fields (review F9).
         Text(
@@ -387,6 +399,78 @@ internal fun ReaderContent(
         }
     }
 }
+
+/**
+ * Ritual "letter from the past" banner shown at the top of the reader for an
+ * opened future letter: clay clock kicker plus serif writing/unlock dates and
+ * the whole-day distance line. Pure presentation; [FutureLetterBanner] owns
+ * the date math. Named [FutureBannerCard] to avoid clashing with the
+ * [FutureLetterBanner] domain object that computes [FutureBannerInfo].
+ */
+@Composable
+private fun FutureBannerCard(
+    info: FutureBannerInfo,
+    copy: LampCopy,
+    locale: LocaleTag,
+    serifFamily: FontFamily,
+    reduceTransparency: Boolean,
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .lampGlassSurface(
+                shape = RoundedCornerShape(LampTokens.RadiusPanel),
+                fill = LampTokens.GlassCard,
+                opaque = reduceTransparency,
+            )
+            .padding(LampTokens.CardPadding),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Icon(
+                imageVector = PicoIcons.Filled.Clock,
+                contentDescription = null,
+                tint = LampTokens.AccentPressed,
+                modifier = Modifier.size(20.dp),
+            )
+            Text(
+                text = copy.futureBannerKicker,
+                fontSize = LampTokens.MetaSize,
+                fontWeight = LampTokens.StrongWeight,
+                color = LampTokens.AccentPressed,
+            )
+        }
+        Text(
+            text = copy.futureBannerWritten(
+                LocalDates.displayDate(info.writtenDate, javaLocale(locale)),
+            ),
+            fontFamily = serifFamily,
+            fontSize = LampTokens.BodySize,
+            color = LampTokens.Ink2,
+        )
+        Text(
+            text = copy.futureBannerUnlock(
+                LocalDates.displayDate(info.unlockDate, javaLocale(locale)),
+            ),
+            fontFamily = serifFamily,
+            fontSize = LampTokens.BodySize,
+            color = LampTokens.Ink1,
+        )
+        Text(
+            text = copy.futureBannerFromDays(info.daysBetween),
+            fontFamily = serifFamily,
+            fontSize = LampTokens.BodySize,
+            fontWeight = FontWeight.SemiBold,
+            color = LampTokens.AccentPressed,
+        )
+    }
+}
+
+private fun javaLocale(tag: LocaleTag): Locale =
+    if (tag == LocaleTag.ZH_CN) Locale.SIMPLIFIED_CHINESE else Locale.US
 
 @Composable
 private fun SourceCard(

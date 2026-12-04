@@ -3,9 +3,11 @@ package io.github.boulea7.lampletters.screenshot
 import io.github.boulea7.lampletters.core.codec.CoreJson
 import io.github.boulea7.lampletters.core.model.LocaleTag
 import io.github.boulea7.lampletters.core.model.Letter
+import io.github.boulea7.lampletters.core.model.LetterKind
 import io.github.boulea7.lampletters.core.model.Season
 import io.github.boulea7.lampletters.core.time.LocalDates
 import io.github.boulea7.lampletters.state.LampLettersController
+import io.github.boulea7.lampletters.state.OpenLetterResult
 import java.io.File
 import java.time.LocalDate
 import java.time.ZoneId
@@ -103,6 +105,23 @@ object StoreScreenFixtures {
     /** The 傅雷 seed letter (longest serif body with the public-domain card). */
     fun fuleiLetter(): Letter =
         bundledSeedLetters().first { it.id == "seed-fulei-chizi-1954" }
+
+    /** Id of the single USER_FUTURE letter created by [deskController]. */
+    fun sealedFutureId(controller: LampLettersController): String =
+        controller.letters.first { it.kind == LetterKind.USER_FUTURE }.id
+
+    /**
+     * Drives the P1 demo path on a fresh desk controller: simulate due via the
+     * in-memory preview override and open the letter through the real gate.
+     * The returned letter carries the session-only openedAt so the reader
+     * renders the ritual future-letter banner; nothing is persisted.
+     */
+    fun previewedFutureLetter(locale: LocaleTag): Letter {
+        val controller = deskController(locale)
+        val id = sealedFutureId(controller)
+        check(controller.previewDue(id)) { "previewDue failed for fixture future letter $id" }
+        return (controller.openLetter(id) as OpenLetterResult.Opened).letter
+    }
 
     private fun injectLetters(controller: LampLettersController, letters: List<Letter>) {
         val setter = LampLettersController::class.java

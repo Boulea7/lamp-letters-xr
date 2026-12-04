@@ -22,6 +22,7 @@ import com.pico.spatial.ui.design.Icon
 import com.pico.spatial.ui.design.Switch
 import com.pico.spatial.ui.design.Text
 import com.pico.spatial.ui.design.icons.PicoIcons
+import com.pico.spatial.ui.design.icons.filled.Clock
 import com.pico.spatial.ui.design.icons.filled.Lock
 import com.pico.spatial.ui.design.icons.outlined.ArrowLeft
 import com.pico.spatial.ui.design.icons.outlined.Book
@@ -509,7 +510,7 @@ private fun AboutCard(body: String, opaque: Boolean) {
 fun LockedLetterPanel(
     controller: LampLettersController,
     copy: LampCopy,
-    feedback: LampFeedback,
+    feedback: LampFeedback? = null,
     letterId: String,
     onClose: () -> Unit,
 ) {
@@ -570,6 +571,18 @@ fun LockedLetterPanel(
                 fontWeight = LampTokens.BodyWeight,
                 color = LampTokens.Ink3,
             )
+            // P1 roadshow climax (SPEC §12.2): simulate the unlock instant in
+            // memory only. The toast explains the lock returns after restart.
+            LampPrimaryButton(
+                text = copy.lockedPreviewDue,
+                onClick = {
+                    feedback?.select()
+                    if (controller.previewDue(letter.id)) onClose()
+                },
+                modifier = Modifier.fillMaxWidth(),
+                leadingIcon = PicoIcons.Filled.Clock,
+                iconContentDescription = copy.lockedPreviewDue,
+            )
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(LampTokens.GapMin),
@@ -577,7 +590,7 @@ fun LockedLetterPanel(
                 LampGlassButton(
                     text = copy.lockedClose,
                     onClick = {
-                        feedback.close()
+                        feedback?.close()
                         onClose()
                     },
                     modifier = Modifier.weight(1f),
@@ -585,7 +598,7 @@ fun LockedLetterPanel(
                 LampGlassButton(
                     text = copy.lockedDelete,
                     onClick = {
-                        feedback.select()
+                        feedback?.select()
                         controller.requestDeleteLetter(letter.id)
                     },
                     modifier = Modifier.weight(1f),

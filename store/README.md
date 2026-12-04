@@ -77,7 +77,8 @@ python3 -I tools/vibelab_check.py --apk app/build/outputs/apk/release/app-releas
 python3 -I -m unittest discover -s tools
 ```
 
-The seven rendered screens are:
+The ten rendered screens are (the first seven feed the committed poster/detail
+composites; the last three are the P1「预览到期」demo-path evidence frames):
 
 | File | Size (px) | Screen |
 | --- | --- | --- |
@@ -88,6 +89,9 @@ The seven rendered screens are:
 | `store/screens/real-desk-w1120-h640-zh.png` | 2240×1280 | Desk at 1120×640dp (default width, minimum height) |
 | `store/screens/real-reader-zh.png` | 1760×2360 | Opened 傅雷 letter, Noto Serif SC body, source/PD card, toolbars |
 | `store/screens/real-writing-future-zh.png` | 2240×1560 | Writing desk FUTURE segment at scroll top: title/recipient/glass body editor plus the fixed date picker |
+| `store/screens/real-locked-preview-zh.png` | 960×1520 | Locked future-letter panel at 480×760dp: live countdown + scheduled date + hint and the full-width clay「预览到期效果」demo entry |
+| `store/screens/real-reader-future-zh.png` | 1760×2360 | Future letter opened through the in-memory preview-due path with the terracotta ritual banner「时间锁已开启 · 来自过去的信」(written/unlock dates + days ago, zh medium date format) |
+| `store/screens/real-reader-future-en.png` | 1760×2360 | Same preview-due reader banner in English (`Written Dec 4, 2026` / `Scheduled unlock Dec 7, 2026` / `From you, 3 days ago`) |
 
 The screenshot dependencies (Roborazzi 1.49.0, Robolectric 4.18.1,
 androidx.test.core) are `testImplementation` only and never reach the APK.

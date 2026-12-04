@@ -26,6 +26,7 @@ import io.github.boulea7.lampletters.ui.desk.DeskForegroundContent
 import io.github.boulea7.lampletters.ui.desk.DeskLampFront
 import io.github.boulea7.lampletters.ui.desk.DeskScene
 import io.github.boulea7.lampletters.ui.reader.ReaderContent
+import io.github.boulea7.lampletters.ui.settings.LockedLetterPanel
 import io.github.boulea7.lampletters.ui.writing.WritingDeskContent
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -47,6 +48,9 @@ import java.io.FileInputStream
  *   real-desk-en.png           English locale of the desk window
  *   real-reader-zh.png         opened 傅雷 letter with serif body + source card
  *   real-writing-future-zh.png writing desk in FUTURE segment with date picker
+ *   real-locked-preview-zh.png locked future panel with the「预览到期效果」entry
+ *   real-reader-future-zh.png  opened preview-due future letter + ritual banner (zh)
+ *   real-reader-future-en.png   same future-letter banner in English
  *
  * The Spatial SDK panel/scene hosts (`Augment`, `Subwindow`, window containers,
  * spatial navigator/haptics locals) are intentionally not rendered: the tests
@@ -110,6 +114,43 @@ class StoreScreenScreenshotTest {
     fun realWritingFutureDatePickerZh() {
         val controller = StoreScreenFixtures.writingController(LocaleTag.ZH_CN)
         captureStorePng("real-writing-future-zh.png") { WritingCaptureHost(controller) }
+    }
+
+    // P1招牌高潮 evidence: the locked-info panel gains the full-width
+    //「预览到期效果」demo entry (feedback=null in the JVM host, like the
+    // writing host), with the live countdown and no clipping at 480dp width.
+    @Test
+    @Config(qualifiers = LOCKED_PANEL_QUALIFIERS, application = Application::class)
+    fun realLockedPanelPreviewEntryZh() {
+        val controller = StoreScreenFixtures.deskController(LocaleTag.ZH_CN)
+        val letterId = StoreScreenFixtures.sealedFutureId(controller)
+        captureStorePng("real-locked-preview-zh.png") {
+            Box(Modifier.fillMaxSize().background(LampTokens.Paper0)) {
+                LockedLetterPanel(
+                    controller = controller,
+                    copy = controller.copy,
+                    feedback = null,
+                    letterId = letterId,
+                    onClose = {},
+                )
+            }
+        }
+    }
+
+    // P1 payoff evidence: the reader's ritual "letter from the past" banner on
+    // a future letter opened through the preview-due path (zh + en).
+    @Test
+    @Config(qualifiers = READER_QUALIFIERS, application = Application::class)
+    fun realReaderFutureBannerZh() {
+        val letter = StoreScreenFixtures.previewedFutureLetter(LocaleTag.ZH_CN)
+        captureStorePng("real-reader-future-zh.png") { ReaderCaptureHost(letter, LocaleTag.ZH_CN) }
+    }
+
+    @Test
+    @Config(qualifiers = READER_QUALIFIERS, application = Application::class)
+    fun realReaderFutureBannerEn() {
+        val letter = StoreScreenFixtures.previewedFutureLetter(LocaleTag.EN_US)
+        captureStorePng("real-reader-future-en.png") { ReaderCaptureHost(letter, LocaleTag.EN_US) }
     }
 
     private fun captureStorePng(fileName: String, content: @Composable () -> Unit) {
@@ -261,5 +302,7 @@ class StoreScreenScreenshotTest {
         private const val DESK_DEFAULT_WIDTH_MIN_HEIGHT_QUALIFIERS = "w1120dp-h640dp-xhdpi"
         private const val READER_QUALIFIERS = "w880dp-h1180dp-xhdpi"
         private const val WRITING_QUALIFIERS = "w1120dp-h780dp-xhdpi"
+        // Locked-info Subwindow content width (LampTokens.SubwindowWidth ~480dp).
+        private const val LOCKED_PANEL_QUALIFIERS = "w480dp-h760dp-xhdpi"
     }
 }

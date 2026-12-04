@@ -587,6 +587,10 @@ private val EN_SHELF_EDGE_FADE_WIDTH = 88.dp
  * pushed the footer past the column edge and the Robolectric render collapsed
  * its pills to empty bars). Cards fill the row cross axis and their internal
  * weight spacer absorbs the height difference.
+ *
+ * The prev/next page arrows are NOT overlays on this row anymore: they live in
+ * the footer pager cluster next to the page dots ([ShelfPagerCluster]), so a
+ * 60dp control can never land on a card's title/meta text at any window tier.
  */
 @Composable
 private fun EnvelopeShelfRow(
@@ -600,7 +604,6 @@ private fun EnvelopeShelfRow(
     onOpenLetter: (Letter) -> Unit,
     onLockedDetails: (Letter) -> Unit,
 ) {
-    val scope = rememberCoroutineScope()
     BoxWithConstraints(
         modifier = modifier.fillMaxWidth(),
     ) {
@@ -650,60 +653,6 @@ private fun EnvelopeShelfRow(
                     modifier = Modifier.width(cardWidth),
                 )
             }
-        }
-
-        // Tap/keyboard page arrows (interaction U1/问题1): the shelf is fully
-        // navigable without a drag. They are PICO IconButtons with the same
-        // glass circle treatment as the capsule audio button; disabled at the
-        // ends of the sequence. The mask above only dissolves LazyRow pixels, so
-        // these overlays stay fully opaque and clickable.
-        IconButton(
-            onClick = {
-                val target = (listState.firstVisibleItemIndex - 1)
-                    .coerceIn(0, presentations.lastIndex)
-                scope.launch { listState.animateScrollToItem(target) }
-            },
-            modifier = Modifier
-                .align(Alignment.CenterStart)
-                .padding(start = 8.dp)
-                .lampHitTarget(),
-            colors = ButtonDefaults.buttonColors(
-                containerColor = LampTokens.GlassChromeStrong,
-                contentColor = LampTokens.Ink1,
-            ),
-            shape = CircleShape,
-            enabled = listState.canScrollBackward,
-        ) {
-            Icon(
-                imageVector = PicoIcons.Outlined.ArrowLeft,
-                contentDescription = copy.shelfScrollPrevCd,
-                tint = LampTokens.Ink1,
-                modifier = Modifier.size(24.dp),
-            )
-        }
-        IconButton(
-            onClick = {
-                val target = (listState.firstVisibleItemIndex + 1)
-                    .coerceIn(0, presentations.lastIndex)
-                scope.launch { listState.animateScrollToItem(target) }
-            },
-            modifier = Modifier
-                .align(Alignment.CenterEnd)
-                .padding(end = 8.dp)
-                .lampHitTarget(),
-            colors = ButtonDefaults.buttonColors(
-                containerColor = LampTokens.GlassChromeStrong,
-                contentColor = LampTokens.Ink1,
-            ),
-            shape = CircleShape,
-            enabled = listState.canScrollForward,
-        ) {
-            Icon(
-                imageVector = PicoIcons.Outlined.ArrowRight,
-                contentDescription = copy.shelfScrollNextCd,
-                tint = LampTokens.Ink1,
-                modifier = Modifier.size(24.dp),
-            )
         }
     }
 }
@@ -767,10 +716,14 @@ private fun Modifier.shelfEdgeFadeMask(
 
 /**
  * Shelf footer: the gaze/pinch teaching hint in a warm glass pill (review F6:
- * bare Ink2 text on the brown desk measured only ~2.2:1) plus the swipe/dot
- * navigation teaching line (glass P1 round) and page dots that track the
- * LazyRow position, are themselves tappable (interaction U1) and signal the
- * remaining cards (review F1).
+ * bare Ink2 text on the brown desk measured only ~2.2:1) on the left and the
+ * pager cluster on the right — the prev/next round arrows flanking the
+ * tappable page-dot capsule. All three navigation channels (drag, dots,
+ * arrows) drive the same [LazyListState]; the arrows live in this row rather
+ * than overlaying the card row so no control can cross card text at any window
+ * tier (store defect: the old CenterStart/CenterEnd overlays landed on the
+ * first card's title/meta, and the disabled left arrow's internal alpha left
+ * a stray faint chevron).
  */
 @Composable
 private fun ShelfFooterRow(
@@ -817,15 +770,114 @@ private fun ShelfFooterRow(
             }
         }
         if (presentationCount > 1) {
-            ShelfPageDots(
+            ShelfPagerCluster(
+                copy = copy,
                 count = presentationCount,
                 listState = listState,
                 opaque = opaque,
-                copy = copy,
             )
         }
     }
 }
+
+/**
+ * The shelf's page-navigation cluster: a 60dp prev arrow, the page-dot pill
+ * and a 60dp next arrow in one compact row. The arrows keep the original
+ * stepping logic (one item per activation, clamped to the page range) and the
+ * [LazyListState.canScrollBackward]/[LazyListState.canScrollForward] gating;
+ * the content descriptions are the same `shelfScrollPrevCd`/
+ * `shelfScrollNextCd` contract used by the old overlay IconButtons.
+ */
+@Composable
+private fun ShelfPagerCluster(
+    copy: LampCopy,
+    count: Int,
+    listState: LazyListState,
+    opaque: Boolean,
+) {
+    val scope = rememberCoroutineScope()
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        ShelfPageArrow(
+            imageVector = PicoIcons.Outlined.ArrowLeft,
+            contentDescription = copy.shelfScrollPrevCd,
+            enabled = listState.canScrollBackward,
+            onClick = {
+                val target = (listState.firstVisibleItemIndex - 1)
+                    .coerceIn(0, count - 1)
+                scope.launch { listState.animateScrollToItem(target) }
+            },
+        )
+        ShelfPageDots(
+            count = count,
+            listState = listState,
+            opaque = opaque,
+            copy = copy,
+        )
+        ShelfPageArrow(
+            imageVector = PicoIcons.Outlined.ArrowRight,
+            contentDescription = copy.shelfScrollNextCd,
+            enabled = listState.canScrollForward,
+            onClick = {
+                val target = (listState.firstVisibleItemIndex + 1)
+                    .coerceIn(0, count - 1)
+                scope.launch { listState.animateScrollToItem(target) }
+            },
+        )
+    }
+}
+
+/**
+ * Round shelf page arrow with an explicit enabled/disabled treatment. The
+ * whole 60dp box is the hit target (the minimum gaze/pinch/keyboard target);
+ * the glass disc fills it. Unlike the PICO [IconButton]'s internal disabled
+ * alpha (which faded the container to near-invisible and left a stray
+ * chevron over the cards), the disabled state here keeps a muted but clearly
+ * round disc with a legible Ink3 chevron, and `clickable(enabled = false)`
+ * exposes the standard Disabled semantics.
+ */
+@Composable
+private fun ShelfPageArrow(
+    imageVector: androidx.compose.ui.graphics.vector.ImageVector,
+    contentDescription: String,
+    enabled: Boolean,
+    onClick: () -> Unit,
+) {
+    Box(
+        modifier = Modifier
+            .size(60.dp)
+            .lampGlassSurface(
+                shape = CircleShape,
+                fill = if (enabled) {
+                    LampTokens.GlassChromeStrong
+                } else {
+                    // Replaces (not multiplies) the token alpha: a 60% warm
+                    // cream disc that stays visibly round over the brown desk.
+                    LampTokens.GlassChromeStrong.copy(alpha = SHELF_ARROW_DISABLED_FILL_ALPHA)
+                },
+                elevation = if (enabled) 6.dp else 0.dp,
+            )
+            .clickable(
+                enabled = enabled,
+                role = Role.Button,
+                onClick = onClick,
+            )
+            .semantics { this.contentDescription = contentDescription },
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            imageVector = imageVector,
+            contentDescription = null,
+            tint = if (enabled) LampTokens.Ink1 else LampTokens.Ink3,
+            modifier = Modifier.size(24.dp),
+        )
+    }
+}
+
+/** Disabled arrow disc fill alpha (see [ShelfPageArrow]). */
+private const val SHELF_ARROW_DISABLED_FILL_ALPHA = 0.6f
 
 @Composable
 private fun ShelfPageDots(

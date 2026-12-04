@@ -70,7 +70,7 @@ python3 -I -m unittest discover -s tools
 python3 tools/vibelab_check.py --apk app/build/outputs/apk/release/app-release-unsigned.apk
 ```
 
-当前 JVM 单元测试 163 个全部通过（138 个纯 JVM 测试：领域规则、状态机、JSON 编解码与原子存储并发、导出文案中英、i18n 文案完整性与引导 A 案/空态缺信/案头润色批断言、提交去重与清除竞态、日期快捷档与阅读连续序列、引导重放与空书桌重载 API 契约，固定种子驱动 45 模拟分钟的 `SoakSimulationTest` 浸泡与 `DueNotifier` 集合边界回归，以及 P1 预览到期控制器/横幅/日期 helper 与 P2 `OpenCoalescer` 时间窗合并、重复开信契约回归；外加 25 个 Robolectric 测试：`screenshot/` 下 19 个 Roborazzi/Robolectric Compose 截图测试（19 张 `store/screens/real-*.png`，含 `w1040dp-h640dp` 与 `w1120dp-h640dp` 两个生产最小窗复拍档、春夏秋冬书桌帧与英文书桌、首启引导中英卡、空正文写信首帧、P1 锁定面板/未来信横幅中英 3 帧与 26sp/2.0 阅读帧，以及设置「重新查看使用引导」、空书桌写信/重载行动态、阅读缺信独立页、清除确认框 4 张新证据帧）、`ui/desk/EnvelopeCardSemanticsTest` 2 个 Compose 语义合并与信件级命名测试、2 个 WCAG 令牌对比度测试与 2 个 PNG 导出渲染/回收测试）；Python 工具测试 61 项全部通过（VibeLab 规则 39 + 移植自 vibelab-starter `3c212da` 的单卡自动边距图标管线 22）；`tools/make_icon.py --check`（R1001 内切圆 alpha=255、卡片四周边距 PASS ≥12%）与 `vibelab_check.py` 均无 FAIL；`spatial-lint --strict` 为 FAIL 0 error（仅余 1 条既有 warning：品牌源图 10sp CE-002 装饰印章字形；确认框遮罩 CE-010 已通过补 `Role.Button` 消除）。
+当前 JVM 单元测试 166 个全部通过（138 个纯 JVM 测试：领域规则、状态机、JSON 编解码与原子存储并发、导出文案中英、i18n 文案完整性与引导 A 案/空态缺信/案头润色批断言、提交去重与清除竞态、日期快捷档与阅读连续序列、引导重放与空书桌重载 API 契约，固定种子驱动 45 模拟分钟的 `SoakSimulationTest` 浸泡与 `DueNotifier` 集合边界回归，以及 P1 预览到期控制器/横幅/日期 helper 与 P2 `OpenCoalescer` 时间窗合并、重复开信契约回归；外加 28 个 Robolectric 测试：`screenshot/` 下 19 个 Roborazzi/Robolectric Compose 截图测试（19 张 `store/screens/real-*.png`，含 `w1040dp-h640dp` 与 `w1120dp-h640dp` 两个生产最小窗复拍档、春夏秋冬书桌帧与英文书桌、首启引导中英卡、空正文写信首帧、未来写信加高捕获档、P1 锁定面板/未来信横幅中英 3 帧与 26sp/2.0 阅读帧，以及设置「重新查看使用引导」、空书桌写信/重载行动态、阅读缺信独立页、清除确认框 4 张新证据帧）、`ui/desk/EnvelopeCardSemanticsTest` 2 个 Compose 语义合并与信件级命名测试、`ui/desk/ShelfPagerControlsTest` 3 个信匣翻页箭头契约测试（`shelfScrollPrevCd/NextCd` 描述与首页禁用门控、60dp 命中目标、箭头与卡片/提示文字几何不重叠、点击逐页步进并翻转门控）、2 个 WCAG 令牌对比度测试与 2 个 PNG 导出渲染/回收测试）；Python 工具测试 61 项全部通过（VibeLab 规则 39 + 移植自 vibelab-starter `3c212da` 的单卡自动边距图标管线 22）；`tools/make_icon.py --check`（R1001 内切圆 alpha=255、卡片四周边距 PASS ≥12%）与 `vibelab_check.py` 均无 FAIL；`spatial-lint --strict` 为 FAIL 0 error（仅余 1 条既有 warning：品牌源图 10sp CE-002 装饰印章字形；确认框遮罩 CE-010 已通过补 `Role.Button` 消除）。
 
 稳定性验收见 [`docs/SOAK_CHECKLIST.md`](docs/SOAK_CHECKLIST.md)：仓库内 `SoakSimulationTest` 以固定种子、16ms 假时钟帧驱动 45 模拟分钟（约 2300 个种子动作、会话开始/暂停/结束、语言切换、12 次持久化往返与冷启动重建、损坏恢复，断言状态机不变量、集合上限与往返相等，引擎墙钟 < 1s）；文档同时给出创作者本人在 PICO 头显上执行的 30 分钟真机浸泡协议（每 5 分钟操作与观察项、`dumpsys meminfo/gfxinfo/thermalservice` 命令、通过/失败标准与风险→代码位置映射表）。
 
@@ -126,6 +126,7 @@ app/src/main/assets/         # NotoSerifSC OFL 字体、CC0 启封铃声、seed_
 app/src/test/kotlin/         # 138 个纯 JVM 单元测试（含 soak/SoakSimulationTest 45 分钟模拟、预览到期、OpenCoalescer、日期快捷档、阅读序列、引导重放与重载契约回归、案头文案润色批断言）
                              # + screenshot/ 下 19 个 Roborazzi 截图测试（19 张 real-*.png）
                              # + ui/desk/EnvelopeCardSemanticsTest 2 个 Compose 语义测试
+                             # + ui/desk/ShelfPagerControlsTest 3 个翻页箭头布局/语义/步进契约测试
                              # + tokens/ 2 个对比度测试 + 2 个 Robolectric 导出测试
 tools/                       # vibelab_check、make_icon、make_poster、Python 工具测试、物料字体
 store/                       # 商店图标/海报/详情图与品牌源图

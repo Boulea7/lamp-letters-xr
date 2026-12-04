@@ -1,10 +1,10 @@
 # 灯下回信 Letters Under the Lamp — 产品与交互规格（SPEC）
 
 - 版本：v0.1（实现基线草案） · 日期：2026-12-04
-- 仓库：`/Users/ln/Developer/Personal/lamp-letters-xr`（公开，GitHub `Boulea7/lamp-letters-xr`）
+- 仓库：本仓库（公开，GitHub `Boulea7/lamp-letters-xr`）
 - 包名：`io.github.boulea7.lampletters` · 技术栈：Kotlin 2.1.20 + PICO Spatial SDK BOM 6.3.4 Spatial Compose（`com.pico.spatial.ui.*`），Gradle 8.13 / AGP 8.13.2 / compile·target SDK 35 / minSdk 32 / 仅 arm64-v8a
 - 目标平台：PICO Space Pro（PICO OS 6，眼动+捏合+手柄）；分发：Vibe Lab + PICO Space Program 2026 中国区赛道一「Android 空间应用」（提交截止 2026-12-19 09:00 UTC+8）
-- 关联文档：`docs/VIBELAB_RULES.md`（提交与云打包硬规则）；`/Users/ln/Developer/Personal/wordspace-xr/docs/dev/SPATIAL_API_NOTES.md`（6.3.4 已编译验证 API，不确定的 API 先查它，不凭空写）；`/Users/ln/Developer/Personal/pico-design-lab/glass/v1/README.md` 与 `compose/GlassTokens.kt`（白色液态玻璃令牌）；`/Users/ln/Developer/Personal/pico-asset-library/CATALOG.md`（CC0/OFL 素材台账）
+- 关联文档：`docs/VIBELAB_RULES.md`（提交与云打包硬规则）；`~/Developer/Personal/wordspace-xr/docs/dev/SPATIAL_API_NOTES.md`（6.3.4 已编译验证 API，不确定的 API 先查它，不凭空写）；`~/Developer/Personal/pico-design-lab/glass/v1/README.md` 与 `compose/GlassTokens.kt`（白色液态玻璃令牌）；`~/Developer/Personal/pico-asset-library/CATALOG.md`（CC0/OFL 素材台账）
 
 ---
 
@@ -254,7 +254,7 @@ TXT/PNG 由 SAF 写到用户选择的 URI；应用不持有导出目录权限、
 
 - [ ] `JAVA_HOME=$HOME/.local/share/mise/installs/java/temurin-21 ANDROID_HOME=$HOME/Library/Android/sdk ./gradlew --offline assembleDebug testDebugUnitTest` 成功；新增倒计时/仓库原子写/JSON 容错的纯 JVM 单测通过（`app/src/test`）。
 - [ ] 云端等价 `JAVA_HOME=…/temurin-17 … ./gradlew --offline assembleRelease` 成功（release 无签名配置产出 unsigned APK）。
-- [ ] `node /Users/ln/Developer/Personal/pico-space-pro-kit/tools/spatial-lint/cli.mjs --strict /Users/ln/Developer/Personal/lamp-letters-xr` 为 PASS 0 errors；`python3 -I tools/vibelab_check.py` 无 FAIL。
+- [ ] 在仓库根目录执行 `node ~/Developer/Personal/pico-space-pro-kit/tools/spatial-lint/cli.mjs --strict .` 为 PASS 0 errors；`python3 -I tools/vibelab_check.py` 无 FAIL。
 - [ ] Manifest 无 INTERNET/存储等多余权限；无 `local.properties`、keystore、凭据；仓库单文件 ≤100MB；`ASSET_CREDITS.md` 登记 Noto Serif/Sans SC（OFL，附 OFL.txt）、CC0 音频/图标来源。
 
 ### 12.2 核心流程（真机 PICO Space Pro 由用户/QA 执行；本工作流不对头显做 adb 写操作）

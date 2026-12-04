@@ -110,7 +110,7 @@ require a headset or adb.
 ## Contrast and glass rules
 
 The composites follow the white liquid-glass rules in
-`/Users/ln/Developer/Personal/pico-design-lab/glass/v1/README.md`: frames use a
+`~/Developer/Personal/pico-design-lab/glass/v1/README.md`: frames use a
 white reflective rim plus a low-alpha clay hairline (never a black or dark-gray
 solid stroke, including the poster frame inner edge), and all copy drawn by the
 scripts meets WCAG AA (>= 4.5:1 for small text).

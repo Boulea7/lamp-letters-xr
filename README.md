@@ -16,7 +16,9 @@
 
 ![写信台：普通信/未来信、日期选择与封存确认](store/detail-3.jpg)
 
-> 上图的宽海报与 `store/detail-1..3.jpg` 由 `tools/make_poster.py` 合成：底图是 Roborazzi/Robolectric 在 JVM 上渲染的应用真实 Compose 界面（`store/screens/real-*.png`，共 15 张：5 张书桌档（默认冬/秋/春/夏/英文 + 1040 与 1120 最小窗两档）、3 张阅读窗（中文傅雷帧采用 26sp/2.0 舒适档、未来信中英横幅）、2 张写信台（未来信日期快捷档、空正文首帧）、2 张首启引导卡（中英 A 案文案与卡内语言切换）、1 张锁定面板「预览到期」证据帧，可用 `:app:recordStoreScreens` 复现，流程见 [`store/README.md`](store/README.md)），脚本再用 Pillow 与随仓 OFL 字体排版标题和说明。台灯+信封品牌标志源图 `store/source/icon-source-1024.png` 则由 `tools/make_lamp_assets.py` 用 Pillow 程序化绘制，图标与 R1001 三层图标由 `tools/make_icon.py` 从该源图生成。上架前可按 [`store/README.md`](store/README.md) 的「Real-headset captures」流程，用真机 2560×1440 截图经 `make_poster.py --desk/--reader/--writing` 替换 `store/detail-*.jpg`。
+![未来信到期高潮：时间锁开启仪式横幅与倒计时](store/detail-4.jpg)
+
+> 上图的宽海报与 `store/detail-1..4.jpg` 由 `tools/make_poster.py` 合成：底图是 Roborazzi/Robolectric 在 JVM 上渲染的应用真实 Compose 界面（`store/screens/real-*.png`，共 19 张：7 张常规书桌帧（默认冬/秋/春/夏/英文 5 档 + 1040×640、1120×640 两个生产最小窗档）、2 张书桌状态帧（空书桌「写第一封信/重新加载」、清除全部信件确认框）、4 张阅读窗（中文傅雷帧采用 26sp/2.0 舒适档、未来信仪式横幅中英 2 帧、阅读缺信独立页）、2 张写信台（未来信日期快捷档、空正文首帧）、2 张首启引导卡（中英 A 案文案与卡内语言切换）、1 张锁定面板「预览到期」证据帧、1 张设置面板（含「重新查看使用引导」入口）；合成口径为 poster/detail-1←默认书桌帧、detail-2←`real-reader-zh`（26sp/2.0 商店档）、detail-3←`real-writing-future-zh`、detail-4←`real-reader-future-zh`，可用 `:app:recordStoreScreens` 复现，流程与来源标注（JVM 内部 Compose 树、不含 Spatial 宿主与 backdrop 模糊，玻璃材质/胶囊位置/字重以真机捕获为准）见 [`store/README.md`](store/README.md)），脚本再用 Pillow 与随仓 OFL 字体排版标题和说明。台灯+信封品牌标志源图 `store/source/icon-source-1024.png` 则由 `tools/make_lamp_assets.py` 用 Pillow 程序化绘制，图标与 R1001 三层图标由 `tools/make_icon.py` 从该源图生成。上架前可按 [`store/README.md`](store/README.md) 的「Real-headset captures」流程，用真机 2560×1440 截图经 `make_poster.py --desk/--reader/--writing` 替换 `store/detail-1..3.jpg`。
 
 ## 核心体验与操作
 

@@ -46,6 +46,7 @@ app:
     - store/detail-1.jpg
     - store/detail-2.jpg
     - store/detail-3.jpg
+    - store/detail-4.jpg
   videos: []                      # 选填，最多 3 个 {file, cover}，MP4 1080p/1440p <=500 MiB
 
 version:

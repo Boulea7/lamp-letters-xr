@@ -10,6 +10,7 @@ tests (``app/src/test/.../screenshot/StoreScreenScreenshotTest.kt``):
   store/screens/real-desk-en.png           desk window, English locale
   store/screens/real-reader-zh.png         opened letter, Noto Serif SC body
   store/screens/real-writing-future-zh.png  writing desk, future date picker
+  store/screens/real-reader-future-zh.png  preview-due future letter + ritual banner
 
 Regenerate the screenshots first:
 
@@ -27,11 +28,13 @@ Outputs (all exact pixel sizes, JPEG <= 5 MiB):
   store/detail-1.jpg                desk window (2560x1440)
   store/detail-2.jpg                letter reader (2560x1440)
   store/detail-3.jpg                writing desk + future date picker (2560x1440)
+  store/detail-4.jpg                future-letter expiry ritual banner (2560x1440)
   store/square-poster-1024.jpg      Space Program square poster with the icon
 
 ``--screenshot PATH`` overrides the desk image used for the poster and
 detail-1 (e.g. a future real-headset capture); ``--desk/--reader/--writing``
-override the three detail images independently.
+override the detail-1..3 source images independently. detail-4 always uses
+``store/screens/real-reader-future-zh.png``.
 """
 
 from __future__ import annotations
@@ -60,7 +63,12 @@ INK = (35, 32, 26)          # LampTokens.Ink1 warm near-black
 INK_SECONDARY = (76, 70, 60)  # Ink2
 INK_MUTED = (107, 99, 84)  # Ink3
 CLAY = (192, 95, 60)       # LampTokens.Accent
-CLAY_DEEP = (168, 78, 46)  # AccentPressed
+CLAY_DEEP = (168, 78, 46)  # LampTokens.AccentPressed / PrimaryAction #A84E2E
+# Darker pressed clay for the large English poster title (Glass P2-6):
+# #93401F is LampTokens.PrimaryActionPressed. On the sampled warm gradient
+# behind the 88px title it measures ~5.2:1 (AA for large text and then some),
+# versus ~4.0:1 for CLAY_DEEP at that position.
+CLAY_DEEPER = (147, 64, 31)  # LampTokens.PrimaryActionPressed #93401F
 ESPRESSO = (46, 41, 32)    # PrimaryButtonTop
 CREAM = (255, 253, 248)    # Paper2
 PAPER_TOP = (250, 248, 243)  # Paper1
@@ -359,7 +367,10 @@ def make_wide_poster(desk: Image.Image, font_path: Path | None,
 
     # Titles (title left; the real desk screen sits on the right).
     d.text((left_x - 8, 238), title_zh, font=font_title, fill=INK)
-    d.text((left_x + 4, 468), title_en, font=font_title_en, fill=CLAY_DEEP)
+    # Glass P2-6: the 88px English title sits on the mid-gradient where
+    # CLAY_DEEP #A84E2E only reaches ~4.0:1; CLAY_DEEPER #93401F (~5.2:1)
+    # keeps the large title at WCAG AA with margin.
+    d.text((left_x + 4, 468), title_en, font=font_title_en, fill=CLAY_DEEPER)
 
     # Subtitle.
     draw_text_block(d, subtitle, (left_x, 628), font_sub, INK_SECONDARY,
@@ -387,11 +398,14 @@ def make_wide_poster(desk: Image.Image, font_path: Path | None,
     decorative_rings(canvas, (1180, 240, 2470, 1140))
     rounded_frame(canvas, desk, frame_box, radius=44)
 
-    # Floating caption pill under the frame.
+    # Floating caption pill under the frame. Glass P2-7: the pill is
+    # right-aligned to the frame's right edge instead of pinned to the frame's
+    # left x, which left the lower-right of the composition visually weightless.
     caption = "书桌 · 信纸 · 写信台  三窗口协同"
     cap_w = int(text_width(d, caption, font_caption)) + 64
-    rounded_pill(d, (1230, 1062, 1230 + cap_w, 1132), fill=ESPRESSO + (238,), radius=35)
-    d.text((1262, 1078), caption, font=font_caption, fill=CREAM)
+    cap_x = frame_box[2] - cap_w
+    rounded_pill(d, (cap_x, 1062, cap_x + cap_w, 1132), fill=ESPRESSO + (238,), radius=35)
+    d.text((cap_x + 32, 1078), caption, font=font_caption, fill=CREAM)
 
     return canvas.convert("RGB")
 
@@ -488,31 +502,45 @@ def make_square_poster(icon: Image.Image | None, font_path: Path | None,
     add_glows(canvas)
     d = ImageDraw.Draw(canvas)
     if icon is not None:
-        icon_box = (282, 196, 742, 656)  # 460x460
+        # Glass P3-12: the old 460px icon box left the 1024 square poster with
+        # an empty middle band; enlarge the mark to 580px and re-center it.
+        icon_size = 580
+        icon_box = ((SQUARE - icon_size) // 2, 140,
+                    (SQUARE + icon_size) // 2, 140 + icon_size)  # (222,140,802,720)
+        icon_radius = int(icon_size * 104 / 460)  # keep the original corner ratio
         # Soft shadow under the icon.
         sh = Image.new("RGBA", (SQUARE, SQUARE), (0, 0, 0, 0))
         sd = ImageDraw.Draw(sh)
-        sd.rounded_rectangle((282, 226, 742, 686), radius=104, fill=(66, 50, 30, 80))
+        sd.rounded_rectangle((icon_box[0], icon_box[1] + 30, icon_box[2], icon_box[3] + 30),
+                              radius=icon_radius, fill=(66, 50, 30, 80))
         sh = sh.filter(ImageFilter.GaussianBlur(30))
         canvas.alpha_composite(sh)
-        mask = Image.new("L", (460, 460), 0)
-        ImageDraw.Draw(mask).rounded_rectangle((0, 0, 460, 460), radius=104, fill=255)
-        icon_fit = cover_fit(icon.convert("RGBA"), 460, 460)
+        mask = Image.new("L", (icon_size, icon_size), 0)
+        ImageDraw.Draw(mask).rounded_rectangle((0, 0, icon_size, icon_size),
+                                               radius=icon_radius, fill=255)
+        icon_fit = cover_fit(icon.convert("RGBA"), icon_size, icon_size)
         canvas.paste(icon_fit, (icon_box[0], icon_box[1]), mask)
         bd = ImageDraw.Draw(canvas)
-        bd.rounded_rectangle(icon_box, radius=104, outline=(255, 255, 255, 235), width=4)
+        bd.rounded_rectangle(icon_box, radius=icon_radius, outline=(255, 255, 255, 235), width=4)
 
     font_title = load_font(118, 700, font_path)
     font_en = load_font(58, 700, font_path)
+    font_tagline = load_font(32, 500, font_path)
     zh_w = text_width(d, title_zh, font_title)
     d.text(((SQUARE - zh_w) / 2, 742), title_zh, font=font_title, fill=INK)
     en_w = text_width(d, title_en, font_en)
     d.text(((SQUARE - en_w) / 2, 884), title_en, font=font_en, fill=CLAY_DEEP)
+    # Quiet brand tagline under the English title (the app's en brandTagline).
+    tagline = "A quiet desk for letters to time"
+    tag_w = text_width(d, tagline, font_tagline)
+    d.text(((SQUARE - tag_w) / 2, 956), tagline, font=font_tagline, fill=INK_SECONDARY)
     return canvas.convert("RGB")
 
 
 def save_jpg_limited(image: Image.Image, path: Path, max_bytes: int) -> int:
-    quality = 90
+    # Glass P3-17: start at q92 (was q90) to reduce JPEG ringing around the
+    # CJK glyph edges; the loop still steps down until the <=5 MiB cap holds.
+    quality = 92
     while quality >= 55:
         buf = io.BytesIO()
         image.save(buf, format="JPEG", quality=quality, optimize=True)
@@ -565,6 +593,7 @@ def main(argv: list[str] | None = None) -> int:
     desk = load_shot(desk_path, "desk")
     reader = load_shot(reader_path, "reader")
     writing = load_shot(writing_path, "writing")
+    future_reader = load_shot(screens_dir / "real-reader-future-zh.png", "future reader")
 
     poster = make_wide_poster(desk, font_path, args.title, args.title_en, args.subtitle)
     detail1 = make_detail_wide(
@@ -596,6 +625,21 @@ def main(argv: list[str] | None = None) -> int:
         ],
         frame_side="left",
     )
+    # P3-18: the expiry climax (the ritual "letter from the past" banner on the
+    # preview-due future reader) was missing from the detail feed; detail-4
+    # composites the real real-reader-future-zh frame with its own bullet card.
+    detail4 = make_detail_side(
+        future_reader, font_path,
+        "未来信到期 · 时间锁开启",
+        "A future letter unlocks: the ritual banner",
+        [
+            "写给未来的自己，约定明天之后的启封日",
+            "倒计时归零，仪式横幅展开「来自过去的信」",
+            "到期前书桌上只留一枚倒计时",
+            "中英双语横幅与日期",
+        ],
+        frame_side="left",
+    )
 
     icon = None
     for candidate in (root / "store/icon-1024.jpg",
@@ -611,6 +655,7 @@ def main(argv: list[str] | None = None) -> int:
         (detail1, out_dir / "detail-1.jpg", (W, H)),
         (detail2, out_dir / "detail-2.jpg", (W, H)),
         (detail3, out_dir / "detail-3.jpg", (W, H)),
+        (detail4, out_dir / "detail-4.jpg", (W, H)),
         (square, out_dir / "square-poster-1024.jpg", (SQUARE, SQUARE)),
     ]
     ok = True

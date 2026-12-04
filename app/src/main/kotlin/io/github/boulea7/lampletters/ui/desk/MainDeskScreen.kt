@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -220,6 +221,9 @@ fun MainDeskScreen(controller: LampLettersController, rootModifier: Modifier = M
                     controller.cycleSeason()
                 }
             },
+            // Onboarding 问题12: the empty desk offers the two recovery actions.
+            onWriteFirstLetter = ::openWritingDesk,
+            onReload = { controller.retryLoad() },
         )
 
         // 2b. Hero lamp shade + halo drawn ABOVE the envelope cards (review F3):
@@ -445,6 +449,8 @@ internal fun DeskForegroundContent(
     onOpenLetter: (Letter) -> Unit,
     onLockedDetails: (Letter) -> Unit,
     onCycleSeason: () -> Unit,
+    onWriteFirstLetter: () -> Unit,
+    onReload: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val settings = controller.settings
@@ -491,7 +497,12 @@ internal fun DeskForegroundContent(
                         )
                     }
                 } else if (presentations.isEmpty()) {
-                    EmptyDeskCard(copy = copy, opaque = settings.reduceTransparency)
+                    EmptyDeskCard(
+                        copy = copy,
+                        opaque = settings.reduceTransparency,
+                        onWrite = onWriteFirstLetter,
+                        onReload = onReload,
+                    )
                 } else {
                     EnvelopeShelfRow(
                         presentations = presentations,
@@ -1260,11 +1271,18 @@ private fun OnboardingLine(text: String) {
 }
 
 @Composable
-private fun EmptyDeskCard(copy: LampCopy, opaque: Boolean) {
+private fun EmptyDeskCard(
+    copy: LampCopy,
+    opaque: Boolean,
+    onWrite: () -> Unit,
+    onReload: () -> Unit,
+) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .height(300.dp)
+            // Grow with the action row instead of a fixed 300dp that could
+            // squeeze the buttons at large font scales / long locales.
+            .heightIn(min = 300.dp)
             .lampGlassSurface(
                 shape = RoundedCornerShape(LampTokens.RadiusPanel),
                 fill = LampTokens.GlassCard,
@@ -1279,6 +1297,7 @@ private fun EmptyDeskCard(copy: LampCopy, opaque: Boolean) {
             fontSize = LampTokens.TitleSize,
             fontWeight = LampTokens.StrongWeight,
             color = LampTokens.Ink1,
+            textAlign = TextAlign.Center,
         )
         Spacer(modifier = Modifier.height(12.dp))
         Text(
@@ -1286,7 +1305,27 @@ private fun EmptyDeskCard(copy: LampCopy, opaque: Boolean) {
             fontSize = LampTokens.BodySize,
             fontWeight = LampTokens.BodyWeight,
             color = LampTokens.Ink2,
+            textAlign = TextAlign.Center,
         )
+        Spacer(modifier = Modifier.height(20.dp))
+        // Onboarding 问题12: the unique empty state must offer a real action
+        // (write the first letter) plus the recovery reload instead of a dead
+        // end with only explanatory copy.
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            LampPrimaryButton(
+                text = copy.emptyDeskActionWrite,
+                onClick = onWrite,
+                modifier = Modifier.weight(1f),
+            )
+            LampGlassButton(
+                text = copy.emptyDeskActionReload,
+                onClick = onReload,
+                modifier = Modifier.weight(1f),
+            )
+        }
     }
 }
 

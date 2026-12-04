@@ -30,6 +30,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.pico.spatial.ui.design.ButtonDefaults
@@ -595,8 +596,14 @@ private fun SourceCard(
     }
 }
 
+/**
+ * Reader window content when the requested letter id no longer resolves
+ * (onboarding 问题12): an independent missing-letter page instead of reusing
+ * the desk empty-state title. `internal` so the JVM screenshot test can render
+ * the exact page (`real-reader-missing-zh.png`).
+ */
 @Composable
-private fun MissingLetter(copy: LampCopy, reduceTransparency: Boolean, onClose: () -> Unit) {
+internal fun MissingLetter(copy: LampCopy, reduceTransparency: Boolean, onClose: () -> Unit) {
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -611,10 +618,19 @@ private fun MissingLetter(copy: LampCopy, reduceTransparency: Boolean, onClose: 
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Text(
-            text = copy.emptyDeskTitle,
+            text = copy.readerMissingTitle,
             fontSize = LampTokens.TitleSize,
             fontWeight = LampTokens.StrongWeight,
             color = LampTokens.Ink1,
+            textAlign = TextAlign.Center,
+        )
+        Spacer(modifier = Modifier.height(12.dp))
+        Text(
+            text = copy.readerMissingBody,
+            fontSize = LampTokens.BodySize,
+            fontWeight = LampTokens.BodyWeight,
+            color = LampTokens.Ink2,
+            textAlign = TextAlign.Center,
         )
         Spacer(modifier = Modifier.height(16.dp))
         LampPrimaryButton(text = copy.actionCloseReader, onClick = onClose)

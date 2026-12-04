@@ -267,6 +267,17 @@ class LampLettersController {
         }
     }
 
+    /**
+     * Empty-desk「重新加载 / Reload」action (onboarding 问题12): re-runs the
+     * same bootstrap load path — re-reading the JSON documents and the bundled
+     * seed assets and replacing [letters]/[ready] on the main thread. No-op
+     * before [bootstrap] has supplied the application context (pure-JVM tests).
+     */
+    fun retryLoad() {
+        val app = appContext ?: return
+        scope.launch { loadInitialData(app) }
+    }
+
     // ---- Settings ----------------------------------------------------------
 
     private fun updateSettings(transform: (AppSettings) -> AppSettings) {

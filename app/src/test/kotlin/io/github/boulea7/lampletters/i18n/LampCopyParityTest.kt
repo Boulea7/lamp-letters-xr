@@ -113,4 +113,28 @@ class LampCopyParityTest {
         assertTrue(zhDays.contains("天"))
         assertTrue(en.futureBannerFromDays(3).contains("3"))
     }
+
+    @Test
+    fun emptyAndMissingStatesAreLocalized() {
+        // Onboarding 问题12: the empty desk gained action labels and the reader
+        // gained an independent missing-letter page; all six keys must be
+        // non-blank in both locales with the exact Chinese missing title.
+        listOf(
+            zh.emptyDeskTitle, zh.emptyDeskBody,
+            zh.emptyDeskActionWrite, zh.emptyDeskActionReload,
+            zh.readerMissingTitle, zh.readerMissingBody,
+            en.emptyDeskTitle, en.emptyDeskBody,
+            en.emptyDeskActionWrite, en.emptyDeskActionReload,
+            en.readerMissingTitle, en.readerMissingBody,
+        ).forEach { assertTrue("blank empty/missing copy: '$it'", it.isNotBlank()) }
+
+        assertEquals("找不到这封信", zh.readerMissingTitle)
+        assertEquals("This letter is unavailable", en.readerMissingTitle)
+        assertEquals("写第一封信", zh.emptyDeskActionWrite)
+        assertEquals("Write your first letter", en.emptyDeskActionWrite)
+        assertEquals("重新加载", zh.emptyDeskActionReload)
+        assertEquals("Reload", en.emptyDeskActionReload)
+        assertEquals("信匣还没准备好", zh.emptyDeskTitle)
+        assertEquals("The letter box is not ready yet", en.emptyDeskTitle)
+    }
 }

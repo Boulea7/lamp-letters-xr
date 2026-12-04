@@ -114,6 +114,21 @@ object StoreScreenFixtures {
         return controller
     }
 
+    /**
+     * Desk controller in the recovery empty state (onboarding 问题12): the
+     * three bundled classics failed to load, so the collection is empty but
+     * `ready=true` (the desk shows [io.github.boulea7.lampletters.ui.desk.EmptyDeskCard]
+     * with the「写第一封信 / 重新加载」actions instead of the loading placeholder).
+     */
+    fun emptyDeskController(locale: LocaleTag = LocaleTag.ZH_CN): LampLettersController {
+        val controller = LampLettersController()
+        injectLetters(controller, emptyList())
+        setReady(controller, true)
+        controller.setLocale(locale)
+        controller.setReduceMotion(true)
+        return controller
+    }
+
     /** The 傅雷 seed letter (longest serif body with the public-domain card). */
     fun fuleiLetter(): Letter =
         bundledSeedLetters().first { it.id == "seed-fulei-chizi-1954" }

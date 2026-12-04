@@ -69,6 +69,13 @@ data class LampCopy(
     // Empty / error / notices
     val emptyDeskTitle: String,
     val emptyDeskBody: String,
+    /** Empty-desk action: start the first letter (opens the writing window). */
+    val emptyDeskActionWrite: String,
+    /** Empty-desk action: re-run the disk/seed load. */
+    val emptyDeskActionReload: String,
+    /** Reader page shown when the requested letter id no longer exists. */
+    val readerMissingTitle: String,
+    val readerMissingBody: String,
     val errorLoadTitle: String,
     val errorLoadBody: String,
     val errorDismiss: String,
@@ -253,8 +260,12 @@ object LampStrings {
         onboardingLine3 = "点底部的「写信」，把此刻的话存成一封普通信；也可以写给未来的自己，约定启封那天——在那之前，书桌上只留一枚倒计时。",
         onboardingStart = "开始读信",
 
-        emptyDeskTitle = "书桌上暂时没有信",
-        emptyDeskBody = "三封经典书信随应用内置；若此状态持续，请关闭后重新打开应用。",
+        emptyDeskTitle = "信匣还没准备好",
+        emptyDeskBody = "三封内置经典书信未能载入。可以重试，或先写一封你自己的信。",
+        emptyDeskActionWrite = "写第一封信",
+        emptyDeskActionReload = "重新加载",
+        readerMissingTitle = "找不到这封信",
+        readerMissingBody = "它可能已被清除，请回到书桌查看。",
         errorLoadTitle = "本地数据读取异常",
         errorLoadBody = "无法解析的文件已被隔离为 corrupt 备份，应用以空数据继续运行；内置书信不受影响。",
         errorDismiss = "知道了",
@@ -428,8 +439,12 @@ object LampStrings {
         onboardingLine3 = "Tap Write to save an ordinary letter, or write to your future self and choose an unlock day. Until then, only a quiet countdown stays on the desk.",
         onboardingStart = "Start reading",
 
-        emptyDeskTitle = "No letters on the desk yet",
-        emptyDeskBody = "Three classic letters are bundled with the app. If this stays, reopen the app.",
+        emptyDeskTitle = "The letter box is not ready yet",
+        emptyDeskBody = "The three bundled classics could not be loaded. Try again, or write a letter of your own.",
+        emptyDeskActionWrite = "Write your first letter",
+        emptyDeskActionReload = "Reload",
+        readerMissingTitle = "This letter is unavailable",
+        readerMissingBody = "It may have been deleted. Return to the desk to check.",
         errorLoadTitle = "Local data could not be read",
         errorLoadBody = "An unreadable file was quarantined as a corrupt backup; the app continues with empty data. Bundled letters are unaffected.",
         errorDismiss = "Dismiss",

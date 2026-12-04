@@ -28,6 +28,7 @@ import io.github.boulea7.lampletters.ui.desk.DeskForegroundContent
 import io.github.boulea7.lampletters.ui.desk.DeskLampFront
 import io.github.boulea7.lampletters.ui.desk.DeskScene
 import io.github.boulea7.lampletters.ui.desk.OnboardingCard
+import io.github.boulea7.lampletters.ui.reader.MissingLetter
 import io.github.boulea7.lampletters.ui.reader.ReaderContent
 import io.github.boulea7.lampletters.ui.settings.LockedLetterPanel
 import io.github.boulea7.lampletters.ui.settings.SettingsPanel
@@ -56,6 +57,8 @@ import java.io.FileInputStream
  *   real-writing-future-zh.png writing desk in FUTURE segment with date picker
  *   real-writing-empty-zh.png fresh ORDINARY writing desk: placeholder only,
  *                              no first-frame red body-required error
+ *   real-empty-desk-zh.png     recovery empty desk with write/reload actions
+ *   real-reader-missing-zh.png reader missing-letter page (independent copy)
  *   real-locked-preview-zh.png locked future panel with the「预览到期…」entry
  *   real-settings-zh.png        settings panel with the「重新查看使用引导」replay
  *   real-reader-future-zh.png  opened preview-due future letter + ritual banner (zh)
@@ -261,6 +264,33 @@ class StoreScreenScreenshotTest {
         captureStorePng("real-reader-future-en.png") { ReaderCaptureHost(letter, LocaleTag.EN_US) }
     }
 
+    // Onboarding 问题12: the recovery empty desk (bundled classics failed to
+    // load) must show the honest title/body and the two action buttons
+    //「写第一封信」(primary) +「重新加载」(glass), not a dead-end message.
+    @Test
+    @Config(qualifiers = DESK_QUALIFIERS, application = Application::class)
+    fun realEmptyDeskZh() {
+        val controller = StoreScreenFixtures.emptyDeskController(LocaleTag.ZH_CN)
+        captureStorePng("real-empty-desk-zh.png") { DeskCaptureHost(controller) }
+    }
+
+    // Onboarding 问题12: the reader's missing-letter page uses its own title
+    // and body (it previously reused the desk empty-state title) and keeps the
+    // close action; rendered at the reader panel tier.
+    @Test
+    @Config(qualifiers = READER_QUALIFIERS, application = Application::class)
+    fun realReaderMissingZh() {
+        captureStorePng("real-reader-missing-zh.png") {
+            Box(Modifier.fillMaxSize().background(LampTokens.Paper0)) {
+                MissingLetter(
+                    copy = LampStrings.forLocale(LocaleTag.ZH_CN),
+                    reduceTransparency = false,
+                    onClose = {},
+                )
+            }
+        }
+    }
+
     private fun captureStorePng(fileName: String, content: @Composable () -> Unit) {
         val dir = File(System.getProperty("store.screens.dir") ?: "build/store-screens")
         dir.mkdirs()
@@ -327,6 +357,8 @@ class StoreScreenScreenshotTest {
                 onOpenLetter = { },
                 onLockedDetails = { },
                 onCycleSeason = { },
+                onWriteFirstLetter = { },
+                onReload = { },
             )
             // Hero lamp shade/halo layer above the cards (same as production).
             DeskLampFront(
